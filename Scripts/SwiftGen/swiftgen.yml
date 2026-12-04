@@ -1,0 +1,18 @@
+xcassets:
+- inputs: ../../${PROJECT_NAME}/Resources/Assets/Colors.xcassets
+  outputs:
+    templatePath: Templates/Colors.stencil
+    output: ../../${PROJECT_NAME}/Resources/Generated/Colors.swift
+    params:
+      enumName: Colors
+      publicAccess: 1
+      noAllValues: 1
+
+strings:
+- inputs: ../../${PROJECT_NAME}/Resources/Localization/en.lproj/Localizable.strings
+  outputs:
+    templateName: structured-swift5
+    output: ../../${PROJECT_NAME}/Resources/Generated/Localizations.swift
+    params:
+      enumName: Localizations
+      publicAccess: 1

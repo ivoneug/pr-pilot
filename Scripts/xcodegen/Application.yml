@@ -1,0 +1,56 @@
+targets:
+  ${TARGET_NAME}:
+    type: application
+    platform: macOS
+    sources:
+      - path: ../../${PROJECT_NAME}
+        excludes: [Resources/Plist/Info.plist, "Resources/${PROJECT_NAME}.entitlements"]
+
+    scheme:
+      testTargets:
+        - UnitTests
+
+    settings:
+      groups: [CommonSettings]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ${TARGET_BUNDLE_ID}
+        CODE_SIGN_ENTITLEMENTS: ${PROJECT_NAME}/Resources/${PROJECT_NAME}.entitlements
+
+    preBuildScripts:
+      - script: bash ./Scripts/swiftgen.sh
+        name: Run SwiftGen
+        basedOnDependencyAnalysis: false
+    postCompileScripts:
+      - script: bash ./Scripts/swiftlint.sh
+        name: Run SwiftLint
+        basedOnDependencyAnalysis: false
+
+    info:
+      path: ../../${PROJECT_NAME}/Resources/Plist/Info.plist
+      properties:
+        CFBundlePackageType: $(PRODUCT_BUNDLE_PACKAGE_TYPE)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDisplayName: $(BUNDLE_DISPLAY_NAME)
+        CFBundleDevelopmentRegion: en
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.developer-tools
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSHumanReadableCopyright: Copyright © 2026 Evgeniy Ivon. All rights reserved.
+
+settingGroups:
+  CommonSettings:
+    SDKROOT: macosx
+    ENABLE_PREVIEWS: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    BUNDLE_DISPLAY_NAME: ${APP_DISPLAY_NAME}
+    GENERATE_INFOPLIST_FILE: NO
+    INFOPLIST_FILE: ${PROJECT_NAME}/Resources/Plist/Info.plist
+    PRODUCT_NAME: $(TARGET_NAME)
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: YES
+    CURRENT_PROJECT_VERSION: 6
+    MARKETING_VERSION: 1.1.2
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    SWIFT_VERSION: 5.0

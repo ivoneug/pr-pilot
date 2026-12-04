@@ -1,0 +1,45 @@
+"action.attach" = "Вернуть в строку меню";
+"action.back" = "Назад";
+"action.connect" = "Подключить GitHub";
+"action.detach" = "Открыть в отдельном окне";
+"action.refresh" = "Обновить";
+
+"error.accessDenied" = "GitHub отказал в доступе. Проверьте владельца ресурсов токена и право на чтение Pull requests.";
+"error.keychain" = "PR Pilot не смог получить доступ к токену в Связке ключей.";
+"error.network" = "Не удалось связаться с GitHub. Проверьте подключение к интернету.";
+"error.rateLimited" = "GitHub ограничил запросы. Обновление можно продолжить в %@.";
+"error.response" = "GitHub вернул неожиданный ответ. Попробуйте обновить список.";
+"error.unauthorized" = "GitHub отклонил токен. Подключитесь снова с действующим токеном.";
+"error.unavailable" = "GitHub временно недоступен.";
+
+"menu.count" = "%@: %@";
+"menu.quit" = "Выйти из PR Pilot";
+"menu.settings" = "Настройки";
+"menu.showPanel" = "Показать пул-реквесты";
+
+"panel.connect" = "Подключите аккаунт GitHub";
+"panel.connectDetails" = "Здесь будут пул-реквесты, которые вы открыли в своих репозиториях.";
+"panel.draft" = "Черновик";
+"panel.empty" = "Нет открытых пул-реквестов";
+"panel.emptyDetails" = "Если здесь не хватает пул-реквеста, проверьте, есть ли у токена доступ к его репозиторию.";
+"panel.loading" = "Загружаем пул-реквесты…";
+"panel.refreshing" = "Обновляем…";
+"panel.stale" = "Данные не обновились";
+"panel.statusWithTime" = "%@ · %@";
+"panel.title" = "Пул-реквесты";
+"panel.unavailable" = "Не удалось загрузить пул-реквесты";
+"panel.updated" = "Обновлено в %@";
+
+"settings.account" = "Аккаунт GitHub";
+"settings.connecting" = "Подключаем…";
+"settings.createToken" = "Создать токен на GitHub ↗";
+"settings.disconnect" = "Отключить аккаунт";
+"settings.launchAtLogin" = "Запускать PR Pilot при входе";
+"settings.loginItemError" = "Не удалось изменить автозапуск. Проверьте объекты входа в системных настройках.";
+"settings.replaceToken" = "Заменить токен";
+"settings.token" = "Персональный токен доступа";
+"settings.tokenDetails" = "Выберите владельца репозиториев и дайте токену право на чтение Pull requests. All repositories действует для выбранного владельца. Токен хранится в Связке ключей.";
+
+"status.approved" = "Одобрено";
+"status.changesRequested" = "Запрошены изменения";
+"status.open" = "Открыто";

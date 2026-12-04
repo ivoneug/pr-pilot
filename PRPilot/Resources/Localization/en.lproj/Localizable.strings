@@ -1,0 +1,45 @@
+"action.attach" = "Return to Menu Bar";
+"action.back" = "Back";
+"action.connect" = "Connect GitHub";
+"action.detach" = "Open in a Window";
+"action.refresh" = "Refresh";
+
+"error.accessDenied" = "GitHub denied access. Check the token’s resource owner and Pull requests read permission.";
+"error.keychain" = "PR Pilot couldn’t access the GitHub token in Keychain.";
+"error.network" = "Couldn’t reach GitHub. Check your internet connection.";
+"error.rateLimited" = "GitHub is limiting requests. Updates can resume at %@.";
+"error.response" = "GitHub returned an unexpected response. Try refreshing.";
+"error.unauthorized" = "GitHub rejected the token. Connect again with a valid token.";
+"error.unavailable" = "GitHub is temporarily unavailable.";
+
+"menu.count" = "%@: %@";
+"menu.quit" = "Quit PR Pilot";
+"menu.settings" = "Settings";
+"menu.showPanel" = "Show Pull Requests";
+
+"panel.connect" = "Connect your GitHub account";
+"panel.connectDetails" = "See the pull requests you opened across your repositories.";
+"panel.draft" = "Draft";
+"panel.empty" = "No open pull requests";
+"panel.emptyDetails" = "If you expected a pull request, check that the token has access to its repository.";
+"panel.loading" = "Fetching pull requests…";
+"panel.refreshing" = "Refreshing…";
+"panel.stale" = "Couldn’t refresh";
+"panel.statusWithTime" = "%@ · %@";
+"panel.title" = "Pull Requests";
+"panel.unavailable" = "Couldn’t load pull requests";
+"panel.updated" = "Updated %@";
+
+"settings.account" = "GitHub account";
+"settings.connecting" = "Connecting…";
+"settings.createToken" = "Create a token on GitHub ↗";
+"settings.disconnect" = "Disconnect";
+"settings.launchAtLogin" = "Launch PR Pilot at login";
+"settings.loginItemError" = "Couldn’t change the login item. Check Login Items in System Settings.";
+"settings.replaceToken" = "Replace Token";
+"settings.token" = "Personal access token";
+"settings.tokenDetails" = "Select the repository owner and grant read access to Pull requests. All repositories applies to the selected owner. PR Pilot stores the token in Keychain.";
+
+"status.approved" = "Approved";
+"status.changesRequested" = "Changes requested";
+"status.open" = "Open";

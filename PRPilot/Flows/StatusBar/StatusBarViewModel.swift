@@ -9,6 +9,7 @@ final class StatusBarViewModel: ObservableObject {
     // MARK: - Properties
     @Published private(set) var state: PullRequestMonitoringState
     private let provider: PullRequestsProviderProtocol
+    private let updatesProvider: AppUpdatesProviderProtocol
     private let appStateRepository: AppStateRepository
     private var cancellables = Set<AnyCancellable>()
 
@@ -33,9 +34,21 @@ final class StatusBarViewModel: ObservableObject {
         return lines.joined(separator: "\n")
     }
 
+    var updateMenuTitle: String {
+        if case .available(let update) = updatesProvider.state.availability {
+            return Localizations.Updates.available(update.version.description)
+        }
+        return Localizations.Updates.check
+    }
+
     // MARK: - Init/Deinit
-    init(provider: PullRequestsProviderProtocol, appStateRepository: AppStateRepository) {
+    init(
+        provider: PullRequestsProviderProtocol,
+        updatesProvider: AppUpdatesProviderProtocol,
+        appStateRepository: AppStateRepository
+    ) {
         self.provider = provider
+        self.updatesProvider = updatesProvider
         self.appStateRepository = appStateRepository
         state = provider.state
         bindPublishers()
@@ -48,6 +61,14 @@ final class StatusBarViewModel: ObservableObject {
 
     func showSettings() {
         appStateRepository.panelRequests.send(.settings)
+    }
+
+    func showUpdates() {
+        showSettings()
+        if case .available = updatesProvider.state.availability {
+            return
+        }
+        updatesProvider.checkForUpdates()
     }
 
     func refresh() {

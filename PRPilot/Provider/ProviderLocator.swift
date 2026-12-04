@@ -20,6 +20,14 @@ enum ProviderLocator: ServiceLocatorProtocol {
             .register(UserNotificationsServiceProtocol.self) { _ in
                 ServiceLocator.resolve(UserNotificationsServiceProtocol.self)
             }
+            .register(AppUpdatesProviderProtocol.self) { _ in
+                AppUpdatesProvider(
+                    installedVersion: AppInfo.version,
+                    updateService: ServiceLocator.resolve(AppUpdateServiceProtocol.self),
+                    installer: ServiceLocator.resolve(AppUpdateInstallerProtocol.self),
+                    timerScheduler: ServiceLocator.resolve(TimerSchedulerProtocol.self)
+                )
+            }
             .register(PullRequestsProviderProtocol.self) { resolver in
                 PullRequestsProvider(
                     gitHubService: ServiceLocator.resolve(GitHubServiceProtocol.self),

@@ -20,6 +20,10 @@ enum ServiceLocator: ServiceLocatorProtocol {
             .register(KeychainServiceProtocol.self) { _ in KeychainService() }
             .register(LoginItemServiceProtocol.self) { _ in LoginItemService() }
             .register(UserNotificationsServiceProtocol.self) { _ in UserNotificationsService() }
+            .register(AppUpdateServiceProtocol.self) { _ in
+                AppUpdateService(repository: AppInfo.releaseRepository, teamID: AppInfo.updateTeamID)
+            }
+            .register(AppUpdateInstallerProtocol.self) { _ in AppUpdateInstaller() }
             .register(TimerSchedulerProtocol.self) { _ in TimerScheduler() }
     }
 

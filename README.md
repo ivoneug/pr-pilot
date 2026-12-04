@@ -62,6 +62,26 @@ overall status stays the same. It sends an approval notification when the overal
 The first successful refresh after launch or account connection records current statuses and
 existing reviews. Click a notification to open the pull request on GitHub.
 
+## Updates and releases
+
+PR Pilot checks the public [GitHub Releases feed](https://github.com/ivoneug/pr-pilot/releases)
+on launch and every six hours. Choose **Check for Updates** from the menu bar icon’s right-click
+menu or from **Settings → Updates**. For a newer release, **Quit and Install** downloads and
+verifies the package, opens macOS Installer, and closes PR Pilot. Confirm the installation in
+Installer, then launch PR Pilot from Applications.
+
+To publish an update, set the version and build number in `Scripts/xcodegen/Application.yml`.
+The release build needs Developer ID Application and Developer ID Installer identities for the
+team in `Scripts/project.env`, plus a notarytool Keychain profile named `pr-pilot-notary` by
+default. Set `NOTARY_PROFILE` to use an existing profile.
+
+```bash
+bash Scripts/release.sh
+```
+
+Attach the signed and notarized `build/release/PRPilot.pkg` to a stable GitHub release tagged
+`vMAJOR.MINOR.PATCH`, matching the version of the app in the package.
+
 ## Architecture
 
 PR Pilot follows the Xcode Pilot project structure. It uses SwiftUI, Combine, and AppKit.

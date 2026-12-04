@@ -28,5 +28,9 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 Evgeniy Ivon. All rights reserved.</string>
+	<key>PRPilotReleaseRepository</key>
+	<string>ivoneug/pr-pilot</string>
+	<key>PRPilotUpdateTeamID</key>
+	<string>QT27G5NN83</string>
 </dict>
 </plist>

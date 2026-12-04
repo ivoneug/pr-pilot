@@ -6,10 +6,16 @@ enum StatusBarViewModelFactory {
     static func build() -> StatusBarViewModel {
         @Dependency
         var provider: PullRequestsProviderProtocol
+        @Dependency
+        var updatesProvider: AppUpdatesProviderProtocol
         @RepositoryDependency
         var appStateRepository: AppStateRepository
 
-        return StatusBarViewModel(provider: provider, appStateRepository: appStateRepository)
+        return StatusBarViewModel(
+            provider: provider,
+            updatesProvider: updatesProvider,
+            appStateRepository: appStateRepository
+        )
     }
 
 }

@@ -53,3 +53,21 @@
 "status.approved" = "Одобрено";
 "status.changesRequested" = "Запрошены изменения";
 "status.open" = "Открыто";
+
+"updates.automatic" = "PR Pilot автоматически проверяет релизы на GitHub.";
+"updates.available" = "Доступен PR Pilot %@";
+"updates.check" = "Проверить обновления";
+"updates.checking" = "Проверяем релизы на GitHub…";
+"updates.downloading" = "Скачиваем и проверяем обновление…";
+"updates.install" = "Выйти и установить…";
+"updates.installed" = "Версия %@";
+"updates.missingPackage" = "Для релиза %@ пока нет установочного пакета.";
+"updates.noRelease" = "Опубликованных релизов пока нет.";
+"updates.title" = "Обновления";
+"updates.upToDate" = "Установлена последняя версия.";
+
+"updates.error.downloadFailed" = "Не удалось скачать обновление с GitHub.";
+"updates.error.installerUnavailable" = "Не удалось открыть Установщик macOS.";
+"updates.error.invalidPackage" = "Установочный пакет не прошёл проверку.";
+"updates.error.invalidRelease" = "Получены некорректные данные о релизе.";
+"updates.error.releaseUnavailable" = "Не удалось проверить релизы на GitHub.";

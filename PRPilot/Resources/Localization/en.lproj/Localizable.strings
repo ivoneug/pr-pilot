@@ -53,3 +53,21 @@
 "status.approved" = "Approved";
 "status.changesRequested" = "Changes requested";
 "status.open" = "Open";
+
+"updates.automatic" = "PR Pilot checks GitHub Releases automatically.";
+"updates.available" = "PR Pilot %@ is available";
+"updates.check" = "Check for Updates";
+"updates.checking" = "Checking GitHub Releases…";
+"updates.downloading" = "Downloading and verifying the update…";
+"updates.install" = "Quit and Install…";
+"updates.installed" = "Version %@";
+"updates.missingPackage" = "Release %@ has no installer package yet.";
+"updates.noRelease" = "There are no published releases yet.";
+"updates.title" = "Updates";
+"updates.upToDate" = "You’re running the latest version.";
+
+"updates.error.downloadFailed" = "Couldn’t download the update from GitHub.";
+"updates.error.installerUnavailable" = "Couldn’t open the macOS Installer.";
+"updates.error.invalidPackage" = "The update package failed verification.";
+"updates.error.invalidRelease" = "The release information is invalid.";
+"updates.error.releaseUnavailable" = "Couldn’t check GitHub Releases.";

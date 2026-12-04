@@ -13,25 +13,33 @@ final class SettingsViewModel: ObservableObject, Identifiable {
     @Published private(set) var notificationPermission: ReviewNotificationPermission?
     @Published private(set) var isRequestingNotificationPermission = false
     @Published private(set) var notificationPermissionError: String?
+    @Published private(set) var updates: AppUpdatesState
     private let provider: PullRequestsProviderProtocol
     private let loginItemService: LoginItemServiceProtocol
     private let userNotificationsService: UserNotificationsServiceProtocol
+    private let updatesProvider: AppUpdatesProviderProtocol
     private let navigation: CurrentValueSubject<RootCoordinator.NavigationEvent?, Never>
     private var cancellables = Set<AnyCancellable>()
+
+    // MARK: - Computed properties
+    var installedVersion: AppVersion? { updatesProvider.installedVersion }
 
     // MARK: - Init/Deinit
     init(
         provider: PullRequestsProviderProtocol,
         loginItemService: LoginItemServiceProtocol,
         userNotificationsService: UserNotificationsServiceProtocol,
+        updatesProvider: AppUpdatesProviderProtocol,
         navigation: CurrentValueSubject<RootCoordinator.NavigationEvent?, Never>
     ) {
         self.provider = provider
         self.loginItemService = loginItemService
         self.userNotificationsService = userNotificationsService
+        self.updatesProvider = updatesProvider
         self.navigation = navigation
         state = provider.state
         launchesAtLogin = loginItemService.isEnabled
+        updates = updatesProvider.state
         bindPublishers()
     }
 
@@ -84,6 +92,14 @@ final class SettingsViewModel: ObservableObject, Identifiable {
         notificationPermission = await userNotificationsService.permission()
     }
 
+    func checkForUpdates() {
+        updatesProvider.checkForUpdates()
+    }
+
+    func installUpdate() {
+        updatesProvider.installUpdate()
+    }
+
     func back() {
         navigation.send(.main)
     }
@@ -97,6 +113,16 @@ final class SettingsViewModel: ObservableObject, Identifiable {
                     return
                 }
                 state = provider.state
+            }
+            .store(in: &cancellables)
+
+        updatesProvider.publisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                guard let self else {
+                    return
+                }
+                updates = updatesProvider.state
             }
             .store(in: &cancellables)
     }

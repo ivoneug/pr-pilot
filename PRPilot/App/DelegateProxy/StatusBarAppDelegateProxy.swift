@@ -7,6 +7,7 @@ final class StatusBarAppDelegateProxy: NSObject {
 
     // MARK: - Property wrappers
     @Dependency private var provider: PullRequestsProviderProtocol
+    @Dependency private var updatesProvider: AppUpdatesProviderProtocol
     @RepositoryDependency private var appStateRepository: AppStateRepository
 
     // MARK: - Properties
@@ -40,6 +41,7 @@ extension StatusBarAppDelegateProxy: NSApplicationDelegate {
         )
         bindPublishers()
         provider.start()
+        updatesProvider.start()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -47,6 +49,7 @@ extension StatusBarAppDelegateProxy: NSApplicationDelegate {
             return
         }
         provider.stop()
+        updatesProvider.stop()
     }
 
 }

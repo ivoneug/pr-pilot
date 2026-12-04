@@ -23,6 +23,11 @@ final class StatusMenuBuilder {
         refresh.isEnabled = viewModel.state.hasCredential && !viewModel.state.isRefreshing
         menu.addItem(refresh)
         menu.addItem(ClosureMenuItem(title: Localizations.Menu.settings, symbolName: "gearshape", handler: viewModel.showSettings))
+        menu.addItem(ClosureMenuItem(
+            title: viewModel.updateMenuTitle,
+            symbolName: "arrow.down.app",
+            handler: viewModel.showUpdates
+        ))
         menu.addItem(.separator())
         menu.addItem(ClosureMenuItem(title: Localizations.Menu.quit, keyEquivalent: "q") {
             NSApp.terminate(nil)

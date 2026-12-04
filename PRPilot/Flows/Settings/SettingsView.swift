@@ -33,6 +33,7 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Margin.x8) {
                     accountSection
+                    UpdatesSettingsView(viewModel: viewModel)
                     notificationsSection
                     startupSection
                 }

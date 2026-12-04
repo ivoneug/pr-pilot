@@ -17,6 +17,10 @@
 "menu.settings" = "Настройки";
 "menu.showPanel" = "Показать пул-реквесты";
 
+"notification.approved" = "Пул-реквест одобрен";
+"notification.changesRequested" = "Запрошены изменения";
+"notification.pullRequest" = "%@ #%@";
+
 "panel.connect" = "Подключите аккаунт GitHub";
 "panel.connectDetails" = "Здесь будут пул-реквесты, которые вы открыли в своих репозиториях.";
 "panel.draft" = "Черновик";
@@ -36,6 +40,12 @@
 "settings.disconnect" = "Отключить аккаунт";
 "settings.launchAtLogin" = "Запускать PR Pilot при входе";
 "settings.loginItemError" = "Не удалось изменить автозапуск. Проверьте объекты входа в системных настройках.";
+"settings.notifications.allow" = "Разрешить уведомления";
+"settings.notifications.allowed" = "Уведомления разрешены";
+"settings.notifications.denied" = "Разрешите уведомления для PR Pilot в Системных настройках → Уведомления.";
+"settings.notifications.details" = "Получайте уведомления, когда ваш пул-реквест одобрят или запросят изменения.";
+"settings.notifications.error" = "Не удалось запросить разрешение на уведомления.";
+"settings.notifications.title" = "Уведомления о ревью";
 "settings.replaceToken" = "Заменить токен";
 "settings.token" = "Персональный токен доступа";
 "settings.tokenDetails" = "Выберите владельца репозиториев и дайте токену право на чтение Pull requests. All repositories действует для выбранного владельца. Токен хранится в Связке ключей.";

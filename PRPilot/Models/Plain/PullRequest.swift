@@ -33,3 +33,10 @@ struct PullRequestChangeRequest: Identifiable, Equatable {
     let submittedAt: Date?
 
 }
+
+enum PullRequestReviewUpdate: Equatable {
+
+    case approved(PullRequest)
+    case changesRequested(PullRequest, reviewID: PullRequestChangeRequest.ID)
+
+}

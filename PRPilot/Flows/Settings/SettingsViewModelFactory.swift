@@ -10,10 +10,13 @@ enum SettingsViewModelFactory {
         var provider: PullRequestsProviderProtocol
         @Dependency
         var loginItemService: LoginItemServiceProtocol
+        @Dependency
+        var userNotificationsService: UserNotificationsServiceProtocol
 
         return SettingsViewModel(
             provider: provider,
             loginItemService: loginItemService,
+            userNotificationsService: userNotificationsService,
             navigation: navigation
         )
     }

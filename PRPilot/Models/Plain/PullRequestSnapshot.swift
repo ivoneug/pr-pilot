@@ -7,10 +7,12 @@ struct PullRequestSnapshot: Equatable {
     let summary: PullRequestSummary
     let groups: [PullRequestGroup]
     let updatedAt: Date
+    private let refreshStartedAt: Date
 
     init(
         pullRequests: [PullRequest],
         updatedAt: Date,
+        refreshStartedAt: Date? = nil,
         previous: Self? = nil
     ) {
         let previousApprovals = (previous?.groups ?? [])
@@ -39,6 +41,38 @@ struct PullRequestSnapshot: Equatable {
             }
             .sorted { $0.repository.localizedStandardCompare($1.repository) == .orderedAscending }
         self.updatedAt = updatedAt
+        self.refreshStartedAt = refreshStartedAt ?? updatedAt
+    }
+
+    func reviewUpdates(
+        since previous: Self?,
+        observedChangeRequests: inout Set<PullRequestChangeRequest.ID>
+    ) -> [PullRequestReviewUpdate] {
+        let requests = groups.flatMap(\.pullRequests)
+        guard let previous else {
+            observedChangeRequests.formUnion(requests.flatMap(\.changeRequests).map(\.id))
+            return []
+        }
+        let previousStatuses = previous.groups
+            .flatMap(\.pullRequests)
+            .reduce(into: [PullRequest.ID: PullRequestStatus]()) { statuses, request in
+                statuses[request.id] = request.status
+            }
+
+        var updates: [PullRequestReviewUpdate] = []
+        for request in requests {
+            let previousStatus = previousStatuses[request.id]
+            for review in request.changeRequests where observedChangeRequests.insert(review.id).inserted {
+                let submittedDuringMonitoring = review.submittedAt.map { $0 >= previous.refreshStartedAt } ?? false
+                if previousStatus != nil || submittedDuringMonitoring {
+                    updates.append(.changesRequested(request, reviewID: review.id))
+                }
+            }
+            if request.status == .approved && previousStatus != .approved {
+                updates.append(.approved(request))
+            }
+        }
+        return updates
     }
 
 }

@@ -7,6 +7,7 @@ class AppDelegateProxy: NSObject {
 
     // MARK: - Properties
     var services: [NSApplicationDelegate] = [
+        UserNotificationsAppDelegateProxy(),
         StatusBarAppDelegateProxy()
     ]
 

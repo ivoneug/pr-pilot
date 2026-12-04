@@ -18,20 +18,24 @@ final class PullRequestsProvider {
     private let gitHubService: GitHubServiceProtocol
     private let keychainService: KeychainServiceProtocol
     private let timerScheduler: TimerSchedulerProtocol
+    private let userNotificationsService: UserNotificationsServiceProtocol
     private var token: String?
     private var timer: Timer?
     private var refreshTask: Task<Void, Never>?
     private var connectionTask: Task<Void, Never>?
+    private var observedChangeRequests: Set<PullRequestChangeRequest.ID> = []
 
     // MARK: - Init/Deinit
     init(
         gitHubService: GitHubServiceProtocol,
         keychainService: KeychainServiceProtocol,
-        timerScheduler: TimerSchedulerProtocol
+        timerScheduler: TimerSchedulerProtocol,
+        userNotificationsService: UserNotificationsServiceProtocol
     ) {
         self.gitHubService = gitHubService
         self.keychainService = keychainService
         self.timerScheduler = timerScheduler
+        self.userNotificationsService = userNotificationsService
     }
 
     // MARK: - Private methods
@@ -53,17 +57,23 @@ final class PullRequestsProvider {
                 try Task.checkCancellation()
                 state.account = login
             }
+            let refreshStartedAt = Date()
             let requests = try await gitHubService.openPullRequests(token: token)
             try Task.checkCancellation()
             let snapshot = PullRequestSnapshot(
                 pullRequests: requests,
                 updatedAt: Date(),
+                refreshStartedAt: refreshStartedAt,
                 previous: state.snapshot
             )
+            let reviewUpdates = snapshot.reviewUpdates(since: state.snapshot, observedChangeRequests: &observedChangeRequests)
             var updated = state
             updated.snapshot = snapshot
             updated.refreshError = nil
             state = updated
+            if !reviewUpdates.isEmpty {
+                await userNotificationsService.postReviewUpdates(reviewUpdates)
+            }
         } catch {
             guard !Task.isCancelled else {
                 return
@@ -85,6 +95,7 @@ final class PullRequestsProvider {
             try keychainService.saveToken(token)
 
             cancelRefresh()
+            observedChangeRequests.removeAll()
             self.token = token
             state = PullRequestMonitoringState(account: login, hasCredential: true)
             refresh()
@@ -128,6 +139,7 @@ extension PullRequestsProvider: PullRequestsProviderProtocol {
         connectionTask?.cancel()
         connectionTask = nil
         token = nil
+        observedChangeRequests.removeAll()
         state = PullRequestMonitoringState()
     }
 
@@ -172,6 +184,7 @@ extension PullRequestsProvider: PullRequestsProviderProtocol {
             connectionTask = nil
             cancelRefresh()
             token = nil
+            observedChangeRequests.removeAll()
             state = PullRequestMonitoringState()
         } catch {
             state.connectionError = MonitoringError(error)

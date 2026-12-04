@@ -17,11 +17,15 @@ enum ProviderLocator: ServiceLocatorProtocol {
             .register(LoginItemServiceProtocol.self) { _ in
                 ServiceLocator.resolve(LoginItemServiceProtocol.self)
             }
-            .register(PullRequestsProviderProtocol.self) { _ in
+            .register(UserNotificationsServiceProtocol.self) { _ in
+                ServiceLocator.resolve(UserNotificationsServiceProtocol.self)
+            }
+            .register(PullRequestsProviderProtocol.self) { resolver in
                 PullRequestsProvider(
                     gitHubService: ServiceLocator.resolve(GitHubServiceProtocol.self),
                     keychainService: ServiceLocator.resolve(KeychainServiceProtocol.self),
-                    timerScheduler: ServiceLocator.resolve(TimerSchedulerProtocol.self)
+                    timerScheduler: ServiceLocator.resolve(TimerSchedulerProtocol.self),
+                    userNotificationsService: resolver.resolve(UserNotificationsServiceProtocol.self)
                 )
             }
     }

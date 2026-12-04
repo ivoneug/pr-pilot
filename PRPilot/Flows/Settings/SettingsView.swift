@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Evgeniy Ivon. All rights reserved.
 
+import AppKit
 import SwiftUI
 
 struct SettingsView: View {
@@ -32,12 +33,21 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Margin.x8) {
                     accountSection
+                    notificationsSection
                     startupSection
                 }
                 .padding(Margin.x7)
             }
         }
         .background(.regularMaterial)
+        .task {
+            await viewModel.refreshNotificationPermission()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task {
+                await viewModel.refreshNotificationPermission()
+            }
+        }
         .onChange(of: viewModel.state.isConnecting) { wasConnecting, isConnecting in
             if wasConnecting && !isConnecting && viewModel.state.connectionError == nil {
                 isReplacingToken = false
@@ -118,6 +128,48 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    private var notificationsSection: some View {
+        VStack(alignment: .leading, spacing: Margin.x4) {
+            Label(Localizations.Settings.Notifications.title, systemImage: "bell")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+
+            Text(Localizations.Settings.Notifications.details)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            switch viewModel.notificationPermission {
+            case .allowed:
+                Label(Localizations.Settings.Notifications.allowed, systemImage: "checkmark.circle")
+                    .font(.caption)
+            case .denied:
+                Text(Localizations.Settings.Notifications.denied)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            case .notDetermined:
+                Button(Localizations.Settings.Notifications.allow) {
+                    Task {
+                        await viewModel.requestNotificationPermission()
+                    }
+                }
+                .disabled(viewModel.isRequestingNotificationPermission)
+            case nil:
+                ProgressView()
+                    .controlSize(.small)
+            }
+
+            if let error = viewModel.notificationPermissionError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(Colors.warning.color)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Margin.x6)
+        .background(Colors.cardBackground.color, in: RoundedRectangle(cornerRadius: Margin.x5))
     }
 
     private var startupSection: some View {

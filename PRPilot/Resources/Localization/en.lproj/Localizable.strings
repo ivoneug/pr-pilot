@@ -17,6 +17,10 @@
 "menu.settings" = "Settings";
 "menu.showPanel" = "Show Pull Requests";
 
+"notification.approved" = "Pull request approved";
+"notification.changesRequested" = "Changes requested";
+"notification.pullRequest" = "%@ #%@";
+
 "panel.connect" = "Connect your GitHub account";
 "panel.connectDetails" = "See the pull requests you opened across your repositories.";
 "panel.draft" = "Draft";
@@ -36,6 +40,12 @@
 "settings.disconnect" = "Disconnect";
 "settings.launchAtLogin" = "Launch PR Pilot at login";
 "settings.loginItemError" = "Couldn’t change the login item. Check Login Items in System Settings.";
+"settings.notifications.allow" = "Allow Notifications";
+"settings.notifications.allowed" = "Notifications allowed";
+"settings.notifications.denied" = "Allow PR Pilot in System Settings → Notifications.";
+"settings.notifications.details" = "Get notified when your pull requests are approved or changes are requested.";
+"settings.notifications.error" = "Couldn’t request notification permission.";
+"settings.notifications.title" = "Review notifications";
 "settings.replaceToken" = "Replace Token";
 "settings.token" = "Personal access token";
 "settings.tokenDetails" = "Select the repository owner and grant read access to Pull requests. All repositories applies to the selected owner. PR Pilot stores the token in Keychain.";

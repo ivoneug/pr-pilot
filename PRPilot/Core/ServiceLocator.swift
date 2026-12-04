@@ -19,6 +19,7 @@ enum ServiceLocator: ServiceLocatorProtocol {
             .register(GitHubServiceProtocol.self) { _ in GitHubService() }
             .register(KeychainServiceProtocol.self) { _ in KeychainService() }
             .register(LoginItemServiceProtocol.self) { _ in LoginItemService() }
+            .register(UserNotificationsServiceProtocol.self) { _ in UserNotificationsService() }
             .register(TimerSchedulerProtocol.self) { _ in TimerScheduler() }
     }
 

@@ -19,9 +19,9 @@ final class PullRequestsProvider {
     private let keychainService: KeychainServiceProtocol
     private let timerScheduler: TimerSchedulerProtocol
     private let userNotificationsService: UserNotificationsServiceProtocol
-    private var token: String?
+    private var sources: [Source] = []
+    private var credentialsLoaded = false
     private var timer: Timer?
-    private var refreshTask: Task<Void, Never>?
     private var connectionTask: Task<Void, Never>?
     private var observedChangeRequests: Set<PullRequestChangeRequest.ID> = []
 
@@ -39,50 +39,116 @@ final class PullRequestsProvider {
     }
 
     // MARK: - Private methods
-    private func cancelRefresh() {
-        refreshTask?.cancel()
-        refreshTask = nil
+    private func restoreCredentials() throws {
+        guard !credentialsLoaded else {
+            return
+        }
+        sources = try keychainService.readCredentials().map { Source(credential: $0) }
+        credentialsLoaded = true
+        state.connectionError = nil
+        publishSnapshot()
     }
 
-    private func loadPullRequests(token: String) async {
+    private func refresh(automatically: Bool) {
+        do {
+            try restoreCredentials()
+            for source in sources {
+                scheduleRefresh(source, automatically: automatically)
+            }
+            state.isRefreshing = sources.contains { $0.task != nil }
+        } catch {
+            state.connectionError = MonitoringError(error)
+        }
+    }
+
+    private func scheduleRefresh(_ source: Source, automatically: Bool) {
+        guard source.task == nil else {
+            return
+        }
+        if case .github(.rateLimited(let until)) = source.connection.refreshError, until > Date() {
+            return
+        }
+        if automatically && source.connection.refreshError == .github(.unauthorized) {
+            return
+        }
+        source.task = Task { [weak self] in
+            await self?.loadPullRequests(for: source)
+        }
+    }
+
+    private func loadPullRequests(for source: Source) async {
         defer {
             if !Task.isCancelled {
-                refreshTask = nil
-                state.isRefreshing = false
+                source.task = nil
+                state.isRefreshing = sources.contains { $0.task != nil }
             }
         }
         do {
-            if state.account == nil {
+            let token = source.credential.token
+            if source.connection.login == nil {
                 let login = try await gitHubService.authenticatedLogin(token: token)
                 try Task.checkCancellation()
-                state.account = login
+                source.connection.login = login
             }
-            let refreshStartedAt = Date()
+            let startedAt = Date()
             let requests = try await gitHubService.openPullRequests(token: token)
             try Task.checkCancellation()
-            let snapshot = PullRequestSnapshot(
-                pullRequests: requests,
-                updatedAt: Date(),
-                refreshStartedAt: refreshStartedAt,
-                previous: state.snapshot
-            )
-            let reviewUpdates = snapshot.reviewUpdates(since: state.snapshot, observedChangeRequests: &observedChangeRequests)
-            var updated = state
-            updated.snapshot = snapshot
-            updated.refreshError = nil
-            state = updated
-            if !reviewUpdates.isEmpty {
-                await userNotificationsService.postReviewUpdates(reviewUpdates)
+            let previous = source.snapshot
+            let snapshot = PullRequestSnapshot(pullRequests: requests, updatedAt: Date(), refreshStartedAt: startedAt, previous: previous)
+            let previousList = state.snapshot
+            source.snapshot = snapshot
+            source.connection.refreshError = nil
+            publishSnapshot()
+            let updates = state.snapshot?.reviewUpdates(
+                since: previousList,
+                previousSource: previous,
+                observedChangeRequests: &observedChangeRequests
+            ) ?? []
+            if !updates.isEmpty {
+                await userNotificationsService.postReviewUpdates(updates)
             }
         } catch {
             guard !Task.isCancelled else {
                 return
             }
-            state.refreshError = MonitoringError(error)
+            source.connection.refreshError = MonitoringError(error)
+            publishSnapshot()
         }
     }
 
-    private func validateAndSave(token: String) async {
+    private func publishSnapshot() {
+        var requests: [PullRequest.ID: PullRequest] = [:]
+        var owners: [PullRequest.ID: Source] = [:]
+        // Traverse cached results first so healthy connections take precedence for overlapping PRs.
+        let snapshots = sources.compactMap { source in source.snapshot.map { (source, $0) } }.sorted { lhs, rhs in
+            let leftIsStale = lhs.0.connection.refreshError != nil
+            let rightIsStale = rhs.0.connection.refreshError != nil
+            if leftIsStale != rightIsStale {
+                return leftIsStale
+            }
+            return lhs.1.updatedAt < rhs.1.updatedAt
+        }
+        for (source, snapshot) in snapshots {
+            for request in snapshot.groups.flatMap(\.pullRequests) {
+                if let existing = requests[request.id], let owner = owners[request.id],
+                   (owner.connection.refreshError == nil) == (source.connection.refreshError == nil),
+                   existing.updatedAt > request.updatedAt {
+                    continue
+                }
+                requests[request.id] = request
+                owners[request.id] = source
+            }
+        }
+        var updated = state
+        updated.connections = sources.map(\.connection)
+        updated.isRefreshing = sources.contains { $0.task != nil }
+        updated.snapshot = snapshots.map { $0.1.updatedAt }.max().map {
+            PullRequestSnapshot(pullRequests: Array(requests.values), updatedAt: $0, previous: state.snapshot)
+        }
+        state = updated
+    }
+
+    private func validateAndSave(_ credential: GitHubCredential, replacing id: UUID?) async {
         defer {
             if !Task.isCancelled {
                 connectionTask = nil
@@ -90,15 +156,23 @@ final class PullRequestsProvider {
             }
         }
         do {
-            let login = try await gitHubService.authenticatedLogin(token: token)
+            let login = try await gitHubService.authenticatedLogin(token: credential.token)
             try Task.checkCancellation()
-            try keychainService.saveToken(token)
-
-            cancelRefresh()
-            observedChangeRequests.removeAll()
-            self.token = token
-            state = PullRequestMonitoringState(account: login, hasCredential: true)
-            refresh()
+            let newSource = Source(credential: credential, login: login)
+            var updated = sources
+            if let id {
+                guard let index = updated.firstIndex(where: { $0.credential.id == id }) else {
+                    return
+                }
+                updated[index] = newSource
+            } else {
+                updated.append(newSource)
+            }
+            try keychainService.saveCredentials(updated.map(\.credential))
+            sources.first { $0.credential.id == id }?.task?.cancel()
+            sources = updated
+            scheduleRefresh(newSource, automatically: false)
+            publishSnapshot()
         } catch {
             guard !Task.isCancelled else {
                 return
@@ -112,19 +186,11 @@ final class PullRequestsProvider {
 // MARK: - PullRequestsProviderProtocol
 extension PullRequestsProvider: PullRequestsProviderProtocol {
 
-    var publisher: AnyPublisher<Void, Never> {
-        changes.eraseToAnyPublisher()
-    }
+    var publisher: AnyPublisher<Void, Never> { changes.eraseToAnyPublisher() }
 
     func start() {
         guard timer == nil else {
             return
-        }
-        do {
-            token = try keychainService.readToken()
-            state.hasCredential = token != nil
-        } catch {
-            state.connectionError = MonitoringError(error)
         }
         timer = timerScheduler.makeTimer(timeInterval: Constants.pollInterval, repeats: true) { [weak self] in
             self?.refreshAutomatically()
@@ -135,57 +201,60 @@ extension PullRequestsProvider: PullRequestsProviderProtocol {
     func stop() {
         timer?.invalidate()
         timer = nil
-        cancelRefresh()
+        sources.forEach { $0.task?.cancel() }
+        sources.removeAll()
+        credentialsLoaded = false
         connectionTask?.cancel()
         connectionTask = nil
-        token = nil
         observedChangeRequests.removeAll()
         state = PullRequestMonitoringState()
     }
 
     func refresh() {
-        guard let token, refreshTask == nil else {
-            return
-        }
-        if case .github(.rateLimited(let until)) = state.refreshError, until > Date() {
-            return
-        }
-        state.isRefreshing = true
-        refreshTask = Task { [weak self] in
-            await self?.loadPullRequests(token: token)
-        }
+        refresh(automatically: false)
     }
 
     func refreshAutomatically() {
-        guard state.refreshError != .github(.unauthorized) else {
-            return
-        }
-        refresh()
+        refresh(automatically: true)
     }
 
-    func connect(token: String) {
+    func connect(token: String, name: String, replacing id: UUID?) {
         let candidate = token.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !candidate.isEmpty, connectionTask == nil else {
             return
         }
-        var connecting = state
-        connecting.isConnecting = true
-        connecting.connectionError = nil
-        state = connecting
+        if !credentialsLoaded {
+            refresh()
+            guard credentialsLoaded else {
+                return
+            }
+        }
+        guard !sources.contains(where: { $0.credential.token == candidate && $0.credential.id != id }) else {
+            state.connectionError = .duplicateToken
+            return
+        }
+        let credential = GitHubCredential(id: id ?? UUID(), token: candidate, name: name.trimmingCharacters(in: .whitespacesAndNewlines))
+        state.connectionError = nil
+        state.isConnecting = true
         connectionTask = Task { [weak self] in
-            await self?.validateAndSave(token: candidate)
+            await self?.validateAndSave(credential, replacing: id)
         }
     }
 
-    func disconnect() {
+    func disconnect(id: UUID) {
+        guard let source = sources.first(where: { $0.credential.id == id }), connectionTask == nil else {
+            return
+        }
         do {
-            try keychainService.deleteToken()
-            connectionTask?.cancel()
-            connectionTask = nil
-            cancelRefresh()
-            token = nil
-            observedChangeRequests.removeAll()
-            state = PullRequestMonitoringState()
+            let remaining = sources.filter { $0 !== source }
+            try keychainService.saveCredentials(remaining.map(\.credential))
+            source.task?.cancel()
+            sources = remaining
+            if sources.isEmpty {
+                observedChangeRequests.removeAll()
+            }
+            state.connectionError = nil
+            publishSnapshot()
         } catch {
             state.connectionError = MonitoringError(error)
         }
@@ -193,6 +262,21 @@ extension PullRequestsProvider: PullRequestsProviderProtocol {
 
     func clearConnectionError() {
         state.connectionError = nil
+    }
+
+}
+
+@MainActor
+private final class Source {
+
+    let credential: GitHubCredential
+    var connection: GitHubConnection
+    var snapshot: PullRequestSnapshot?
+    var task: Task<Void, Never>?
+
+    init(credential: GitHubCredential, login: String? = nil) {
+        self.credential = credential
+        connection = GitHubConnection(id: credential.id, name: credential.name, login: login)
     }
 
 }

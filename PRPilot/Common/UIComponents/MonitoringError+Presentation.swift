@@ -6,6 +6,8 @@ extension MonitoringError {
 
     var message: String {
         switch self {
+        case .duplicateToken:
+            return Localizations.Error.duplicateToken
         case .keychain:
             return Localizations.Error.keychain
         case .github(.unauthorized):

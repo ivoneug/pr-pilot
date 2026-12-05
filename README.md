@@ -47,6 +47,8 @@ xcodebuild -project PRPilot.xcodeproj -scheme PRPilot -configuration Debug \
 3. Check the displayed GitHub account. The panel automatically groups its open pull requests from
    repositories the token can access.
 
+To include another project, choose **Settings → GitHub tokens → Add token**. You can give each token a project name. PR Pilot combines their pull requests and counts each PR once.
+
 A fine-grained token can cover several repositories under one owner. A classic token with the
 `repo` scope can cover private repositories across owners when their organization policies allow it.
 The `repo` scope grants broader access than read-only pull request permissions. A classic token can

@@ -19,7 +19,7 @@ final class KeychainService {
 // MARK: - KeychainServiceProtocol
 extension KeychainService: KeychainServiceProtocol {
 
-    func readToken() throws -> String? {
+    func readCredentials() throws -> [GitHubCredential] {
         var query = item
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -27,16 +27,33 @@ extension KeychainService: KeychainServiceProtocol {
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecItemNotFound {
-            return nil
+            return []
         }
-        guard status == errSecSuccess, let data = result as? Data, let token = String(data: data, encoding: .utf8) else {
+        guard status == errSecSuccess, let data = result as? Data else {
             throw KeychainError.unavailable
         }
-        return token
+        return try Self.decodeCredentials(data)
     }
 
-    func saveToken(_ token: String) throws {
-        let data = Data(token.utf8)
+    static func decodeCredentials(_ data: Data) throws -> [GitHubCredential] {
+        // Earlier versions stored a single UTF-8 token in this item.
+        if !data.starts(with: Data("bplist00".utf8)), let token = String(data: data, encoding: .utf8), !token.isEmpty {
+            return [GitHubCredential(id: UUID(), token: token, name: "")]
+        }
+        guard let credentials = try? PropertyListDecoder().decode([GitHubCredential].self, from: data) else {
+            throw KeychainError.unavailable
+        }
+        return credentials
+    }
+
+    func saveCredentials(_ credentials: [GitHubCredential]) throws {
+        if credentials.isEmpty {
+            try deleteItem()
+            return
+        }
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        let data = try encoder.encode(credentials)
         let attributes = [kSecValueData as String: data]
         let updateStatus = SecItemUpdate(item as CFDictionary, attributes as CFDictionary)
         if updateStatus == errSecSuccess {
@@ -53,7 +70,7 @@ extension KeychainService: KeychainServiceProtocol {
         }
     }
 
-    func deleteToken() throws {
+    private func deleteItem() throws {
         let status = SecItemDelete(item as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw KeychainError.unavailable

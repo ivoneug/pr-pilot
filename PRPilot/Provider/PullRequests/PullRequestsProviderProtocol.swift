@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Evgeniy Ivon. All rights reserved.
 
 import Combine
+import Foundation
 
 @MainActor
 protocol PullRequestsProviderProtocol: AnyObject {
@@ -12,8 +13,8 @@ protocol PullRequestsProviderProtocol: AnyObject {
     func stop()
     func refresh()
     func refreshAutomatically()
-    func connect(token: String)
-    func disconnect()
+    func connect(token: String, name: String, replacing id: UUID?)
+    func disconnect(id: UUID)
     func clearConnectionError()
 
 }

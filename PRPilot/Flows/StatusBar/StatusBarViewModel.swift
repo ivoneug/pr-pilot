@@ -16,8 +16,8 @@ final class StatusBarViewModel: ObservableObject {
     // MARK: - Computed properties
     var tooltip: String {
         var lines = [CommonConstants.appName]
-        if let login = state.account {
-            lines.append("@\(login)")
+        if !state.accountNames.isEmpty {
+            lines.append(state.accountNames)
         }
         if let summary = state.snapshot?.summary {
             for status in PullRequestStatus.allCases {

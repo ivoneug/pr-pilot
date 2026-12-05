@@ -21,11 +21,11 @@ final class PullRequestsProviderTests: XCTestCase {
         defer { provider.stop() }
         provider.start()
 
-        provider.connect(token: " saved-token\n")
+        provider.connect(token: " saved-token\n", name: "", replacing: nil)
         await wait(for: provider) { $0.snapshot != nil && !$0.isRefreshing }
 
-        XCTAssertEqual(keychain.token, "saved-token")
-        XCTAssertEqual(provider.state.account, "octocat")
+        XCTAssertEqual(keychain.credentials.first?.token, "saved-token")
+        XCTAssertEqual(provider.state.connections.first?.login, "octocat")
         XCTAssertTrue(provider.state.hasCredential)
         XCTAssertEqual(github.queries, 1)
     }
@@ -56,13 +56,13 @@ final class PullRequestsProviderTests: XCTestCase {
         github.refreshResult = .success([])
         timers.fire()
         await wait(for: provider) { $0.refreshError == nil && !$0.isRefreshing }
-        XCTAssertEqual(provider.state.account, "octocat")
+        XCTAssertEqual(provider.state.connections.first?.login, "octocat")
         XCTAssertEqual(github.queries, 3)
         XCTAssertEqual(timers.interval, 60)
     }
 
     @MainActor
-    func testRejectedTokenDoesNotReplaceCurrentAccountAndDisconnectClearsState() async {
+    func testRejectedTokenDoesNotReplaceCurrentAccountAndDisconnectClearsState() async throws {
         let keychain = TestKeychain(token: "saved-token")
         let github = TestGitHubService()
         let provider = PullRequestsProvider(
@@ -75,16 +75,17 @@ final class PullRequestsProviderTests: XCTestCase {
         provider.start()
         await wait(for: provider) { $0.snapshot != nil && !$0.isRefreshing }
 
-        provider.connect(token: "invalid-token")
+        let id = try XCTUnwrap(provider.state.connections.first?.id)
+        provider.connect(token: "invalid-token", name: "", replacing: id)
         await wait(for: provider) { $0.connectionError != nil && !$0.isConnecting }
 
         XCTAssertEqual(provider.state.connectionError, .github(.unauthorized))
-        XCTAssertEqual(keychain.token, "saved-token")
-        XCTAssertEqual(provider.state.account, "octocat")
+        XCTAssertEqual(keychain.credentials.first?.token, "saved-token")
+        XCTAssertEqual(provider.state.connections.first?.login, "octocat")
         XCTAssertNotNil(provider.state.snapshot)
 
-        provider.disconnect()
-        XCTAssertNil(keychain.token)
+        provider.disconnect(id: id)
+        XCTAssertNil(keychain.credentials.first?.token)
         XCTAssertEqual(provider.state, PullRequestMonitoringState())
     }
 
@@ -205,7 +206,7 @@ final class PullRequestsProviderTests: XCTestCase {
         XCTAssertEqual(notifications.batches.count, 1)
     }
 
-    private func pullRequest(
+    func pullRequest(
         _ number: Int,
         status: PullRequestStatus,
         statusSince: Date? = nil,
@@ -226,7 +227,7 @@ final class PullRequestsProviderTests: XCTestCase {
     }
 
     @MainActor
-    private func wait(
+    func wait(
         for provider: PullRequestsProvider,
         until condition: @escaping (PullRequestMonitoringState) -> Bool
     ) async {
@@ -240,86 +241,6 @@ final class PullRequestsProviderTests: XCTestCase {
             .sink { ready.fulfill() }
         await fulfillment(of: [ready], timeout: 2)
         cancellable.cancel()
-    }
-
-}
-
-@MainActor
-private final class TestGitHubService: GitHubServiceProtocol {
-
-    var refreshResult: Result<[PullRequest], GitHubServiceError> = .success([])
-    var queries = 0
-
-    func authenticatedLogin(token: String) async throws -> String {
-        guard token == "saved-token" else {
-            throw GitHubServiceError.unauthorized
-        }
-        return "octocat"
-    }
-
-    func openPullRequests(token: String) async throws -> [PullRequest] {
-        queries += 1
-        return try refreshResult.get()
-    }
-
-}
-
-private final class TestKeychain: KeychainServiceProtocol {
-
-    var token: String?
-
-    init(token: String?) {
-        self.token = token
-    }
-
-    func readToken() throws -> String? {
-        token
-    }
-
-    func saveToken(_ token: String) throws {
-        self.token = token
-    }
-
-    func deleteToken() throws {
-        token = nil
-    }
-
-}
-
-private final class TestTimerScheduler: TimerSchedulerProtocol {
-
-    private(set) var interval: TimeInterval?
-    private var handler: (() -> Void)?
-
-    func makeTimer(fireDate: Date, repeats: Bool, handler: @escaping () -> Void) -> Timer {
-        Timer(fire: fireDate, interval: 0, repeats: repeats) { _ in handler() }
-    }
-
-    func makeTimer(timeInterval: TimeInterval, repeats: Bool, handler: @escaping () -> Void) -> Timer {
-        interval = timeInterval
-        self.handler = handler
-        return Timer(timeInterval: timeInterval, repeats: repeats) { _ in handler() }
-    }
-
-    func fire() {
-        handler?()
-    }
-
-}
-
-@MainActor
-private final class TestUserNotificationsService: UserNotificationsServiceProtocol {
-
-    private(set) var batches: [[PullRequestReviewUpdate]] = []
-
-    func permission() async -> ReviewNotificationPermission {
-        .allowed
-    }
-
-    func requestPermission() async throws {}
-
-    func postReviewUpdates(_ updates: [PullRequestReviewUpdate]) async {
-        batches.append(updates)
     }
 
 }

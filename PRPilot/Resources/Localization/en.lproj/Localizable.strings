@@ -1,10 +1,12 @@
 "action.attach" = "Return to Menu Bar";
 "action.back" = "Back";
+"action.cancel" = "Cancel";
 "action.connect" = "Connect GitHub";
 "action.detach" = "Open in a Window";
 "action.refresh" = "Refresh";
 
 "error.accessDenied" = "GitHub denied access. Check the token’s resource owner and Pull requests read permission.";
+"error.duplicateToken" = "This token is already connected.";
 "error.keychain" = "PR Pilot couldn’t access the GitHub token in Keychain.";
 "error.network" = "Couldn’t reach GitHub. Check your internet connection.";
 "error.rateLimited" = "GitHub is limiting requests. Updates can resume at %@.";
@@ -34,10 +36,10 @@
 "panel.unavailable" = "Couldn’t load pull requests";
 "panel.updated" = "Updated %@";
 
-"settings.account" = "GitHub account";
+"settings.addToken" = "Add token";
 "settings.connecting" = "Connecting…";
 "settings.createToken" = "Create a token on GitHub ↗";
-"settings.disconnect" = "Disconnect";
+"settings.disconnect" = "Disconnect token";
 "settings.launchAtLogin" = "Launch PR Pilot at login";
 "settings.loginItemError" = "Couldn’t change the login item. Check Login Items in System Settings.";
 "settings.notifications.allow" = "Allow Notifications";
@@ -46,9 +48,12 @@
 "settings.notifications.details" = "Get notified when your pull requests are approved or changes are requested.";
 "settings.notifications.error" = "Couldn’t request notification permission.";
 "settings.notifications.title" = "Review notifications";
+"settings.numberedToken" = "Token %d";
 "settings.replaceToken" = "Replace Token";
 "settings.token" = "Personal access token";
 "settings.tokenDetails" = "Select the repository owner and grant read access to Pull requests. All repositories applies to the selected owner. PR Pilot stores the token in Keychain.";
+"settings.tokenName" = "Project name (optional)";
+"settings.tokens" = "GitHub tokens";
 
 "status.approved" = "Approved";
 "status.changesRequested" = "Changes requested";

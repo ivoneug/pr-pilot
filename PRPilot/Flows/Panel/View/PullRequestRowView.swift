@@ -6,9 +6,25 @@ struct PullRequestRowView: View {
 
     // MARK: - Properties
     let pullRequest: PullRequest
+    let isMergeEnabled: Bool
+    let isMerging: Bool
+    let merge: () -> Void
 
     // MARK: - Layout
     var body: some View {
+        VStack(alignment: .leading, spacing: .zero) {
+            requestLink
+            if pullRequest.canMerge {
+                Button(isMerging ? Localizations.Merge.progress : Localizations.Action.merge, action: merge)
+                    .controlSize(.small)
+                    .disabled(!isMergeEnabled)
+                    .padding(.leading, Margin.x5 + Margin.x9 + Margin.x4)
+                    .padding(.bottom, Margin.x4)
+            }
+        }
+    }
+
+    private var requestLink: some View {
         Link(destination: pullRequest.url) {
             HStack(alignment: .top, spacing: Margin.x4) {
                 Image(systemName: pullRequest.status.symbolName)

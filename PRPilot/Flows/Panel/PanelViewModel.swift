@@ -8,6 +8,8 @@ final class PanelViewModel: ObservableObject {
 
     // MARK: - Properties
     @Published private(set) var state: PullRequestMonitoringState
+    @Published private(set) var mergingID: PullRequest.ID?
+    @Published var mergeError: String?
     private let provider: PullRequestsProviderProtocol
     private let navigation: CurrentValueSubject<RootCoordinator.NavigationEvent?, Never>
     private var cancellables = Set<AnyCancellable>()
@@ -26,6 +28,26 @@ final class PanelViewModel: ObservableObject {
     // MARK: - Internal methods
     func refresh() {
         provider.refresh()
+    }
+
+    func canMerge(_ request: PullRequest) -> Bool {
+        mergingID == nil && provider.canMerge(request)
+    }
+
+    func merge(_ request: PullRequest) {
+        guard mergingID == nil else {
+            return
+        }
+        mergingID = request.id
+        Task {
+            defer { mergingID = nil }
+            do {
+                try await provider.merge(request)
+            } catch {
+                mergeError = MonitoringError(error).message
+                provider.refresh()
+            }
+        }
     }
 
     func showSettings() {

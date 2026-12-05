@@ -10,6 +10,13 @@ final class TestGitHubService: GitHubServiceProtocol {
     var refreshResult: Result<[PullRequest], GitHubServiceError> = .success([])
     var resultsByToken: [String: Result<[PullRequest], GitHubServiceError>] = [:]
     var queries = 0
+    private(set) var mergedRequests: [PullRequest] = []
+    private(set) var mergeTokens: [String] = []
+
+    func merge(_ request: PullRequest, token: String) async throws {
+        mergedRequests.append(request)
+        mergeTokens.append(token)
+    }
 
     func authenticatedLogin(token: String) async throws -> String {
         guard ["saved-token", "second-token", "replacement-token"].contains(token) else {

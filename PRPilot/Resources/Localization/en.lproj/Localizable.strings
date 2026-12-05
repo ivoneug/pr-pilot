@@ -3,6 +3,8 @@
 "action.cancel" = "Cancel";
 "action.connect" = "Connect GitHub";
 "action.detach" = "Open in a Window";
+"action.merge" = "Merge";
+"action.ok" = "OK";
 "action.refresh" = "Refresh";
 
 "error.accessDenied" = "GitHub denied access. Check the token’s resource owner and Pull requests read permission.";
@@ -13,6 +15,11 @@
 "error.response" = "GitHub returned an unexpected response. Try refreshing.";
 "error.unauthorized" = "GitHub rejected the token. Connect again with a valid token.";
 "error.unavailable" = "GitHub is temporarily unavailable.";
+
+"merge.changed" = "The pull request changed. Refresh and check it again.";
+"merge.confirm" = "Merge %@ #%@?";
+"merge.failed" = "Couldn’t merge pull request";
+"merge.progress" = "Merging…";
 
 "menu.count" = "%@: %@";
 "menu.quit" = "Quit PR Pilot";
@@ -51,7 +58,7 @@
 "settings.numberedToken" = "Token %d";
 "settings.replaceToken" = "Replace Token";
 "settings.token" = "Personal access token";
-"settings.tokenDetails" = "Select the repository owner and grant read access to Pull requests. All repositories applies to the selected owner. PR Pilot stores the token in Keychain.";
+"settings.tokenDetails" = "Select the repository owner and grant read access to Pull requests. All repositories applies to the selected owner. PR Pilot stores the token in Keychain. To use Merge, also grant Contents → Read and write.";
 "settings.tokenName" = "Project name (optional)";
 "settings.tokens" = "GitHub tokens";
 

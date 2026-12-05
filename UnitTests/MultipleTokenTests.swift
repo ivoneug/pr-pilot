@@ -58,6 +58,39 @@ extension PullRequestsProviderTests {
     }
 
     @MainActor
+    func testMergeUsesHealthyTokenAndRemovesRequestFromBothCachedLists() async throws {
+        let github = TestGitHubService()
+        let provider = PullRequestsProvider(
+            gitHubService: github,
+            keychainService: TestKeychain(token: "saved-token"),
+            timerScheduler: TestTimerScheduler(),
+            userNotificationsService: TestUserNotificationsService()
+        )
+        defer { provider.stop() }
+        let shared = try pullRequest(1, status: .approved, changeRequests: [])
+        let other = try pullRequest(2, status: .approved, changeRequests: [])
+        github.resultsByToken["saved-token"] = .success([shared, other])
+        github.resultsByToken["second-token"] = .success([shared])
+
+        provider.start()
+        await wait(for: provider) { !$0.isRefreshing && $0.snapshot != nil }
+        provider.connect(token: "second-token", name: "Work", replacing: nil)
+        await wait(for: provider) { !$0.isConnecting && !$0.isRefreshing }
+        github.resultsByToken["saved-token"] = .failure(.unauthorized)
+        provider.refresh()
+        await wait(for: provider) { !$0.isRefreshing }
+        XCTAssertTrue(provider.canMerge(shared))
+        XCTAssertFalse(provider.canMerge(other))
+
+        github.resultsByToken["second-token"] = .failure(.networkUnavailable)
+        try await provider.merge(shared)
+        await wait(for: provider) { !$0.isRefreshing }
+        XCTAssertEqual(github.mergedRequests, [shared])
+        XCTAssertEqual(github.mergeTokens, ["second-token"])
+        XCTAssertEqual(provider.state.snapshot?.groups.first?.pullRequests, [other])
+    }
+
+    @MainActor
     func testDuplicatesAndFailedWritesPreserveConnectionsAndReplacementTargetsOneToken() async throws {
         let github = TestGitHubService()
         let keychain = TestKeychain(token: "saved-token")

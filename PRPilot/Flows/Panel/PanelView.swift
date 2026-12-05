@@ -7,6 +7,7 @@ struct PanelView: View {
     // MARK: - Properties
     @ObservedObject var viewModel: PanelViewModel
     let isDetached: Bool
+    @State private var mergeCandidate: PullRequest?
 
     // MARK: - Layout
     var body: some View {
@@ -24,6 +25,26 @@ struct PanelView: View {
             footer
         }
         .background(.regularMaterial)
+        .alert(item: $mergeCandidate) { request in
+            Alert(
+                title: Text(Localizations.Merge.confirm(request.repository, String(request.number))),
+                message: Text(request.title),
+                primaryButton: .default(Text(Localizations.Action.merge)) { viewModel.merge(request) },
+                secondaryButton: .cancel()
+            )
+        }
+        .alert(Localizations.Merge.failed, isPresented: Binding(
+            get: { viewModel.mergeError != nil },
+            set: { isPresented in
+                if !isPresented {
+                    viewModel.mergeError = nil
+                }
+            }
+        )) {
+            Button(Localizations.Action.ok) {}
+        } message: {
+            Text(viewModel.mergeError ?? "")
+        }
     }
 
     private var header: some View {
@@ -118,7 +139,12 @@ struct PanelView: View {
                                     Divider()
                                         .padding(.horizontal, Margin.x5)
                                 }
-                                PullRequestRowView(pullRequest: pullRequest)
+                                PullRequestRowView(
+                                    pullRequest: pullRequest,
+                                    isMergeEnabled: viewModel.canMerge(pullRequest),
+                                    isMerging: viewModel.mergingID == pullRequest.id,
+                                    merge: { mergeCandidate = pullRequest }
+                                )
                             }
                         }
                         .background(Colors.cardBackground.color, in: RoundedRectangle(cornerRadius: Margin.x5))

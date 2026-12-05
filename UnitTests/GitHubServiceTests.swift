@@ -70,6 +70,21 @@ final class GitHubServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.groups.first?.pullRequests.first?.isDraft, true)
     }
 
+    func testMergeUsesReviewedHeadAndRepositoryMethod() async throws {
+        let service = makeService { request in
+            let body = try Self.body(of: request)
+            if body.query.contains("OpenPullRequests") {
+                return .success(Self.pullRequestsPage([Self.newPullRequest], cursor: nil))
+            }
+            XCTAssertTrue(body.query.contains("expectedHeadOid: $head"))
+            XCTAssertTrue(body.query.contains("mergeMethod: $method"))
+            XCTAssertEqual(body.variables, ["id": "new", "head": "fixture-head", "method": "SQUASH"])
+            return .success(#"{"data":{"mergePullRequest":{"pullRequest":{"id":"new","merged":true}}}}"#)
+        }
+        let requests = try await service.openPullRequests(token: "fixture-token")
+        try await service.merge(XCTUnwrap(requests.first), token: "fixture-token")
+    }
+
     func testNewPullRequestUsesCreationDateForOpenStatus() async throws {
         let service = makeService { _ in
             .success(Self.pullRequestsPage([Self.newPullRequest], cursor: nil))
@@ -141,7 +156,8 @@ final class GitHubServiceTests: XCTestCase {
     private static let firstPullRequest = #"""
     {
       "id":"first","number":1,"title":"Fix title","url":"https://github.com/owner/app/pull/1","state":"OPEN",
-      "repository":{"nameWithOwner":"owner/app"},"createdAt":"2026-11-30T08:00:00Z","updatedAt":"2026-12-01T12:00:00Z",
+      "headRefOid":"fixture-head","repository":{"viewerDefaultMergeMethod":"SQUASH","nameWithOwner":"owner/app"},
+      "createdAt":"2026-11-30T08:00:00Z","updatedAt":"2026-12-01T12:00:00Z",
       "viewerDidAuthor":true,"isDraft":false,"reviewDecision":"APPROVED","latestOpinionatedReviews":{
         "nodes":[{"state":"APPROVED","submittedAt":"2026-12-01T09:00:00Z"}],
         "pageInfo":{"endCursor":"more-approvals","hasNextPage":true}
@@ -152,7 +168,8 @@ final class GitHubServiceTests: XCTestCase {
     private static let secondPullRequest = #"""
     {
       "id":"second","number":2,"title":"Update tooling","url":"https://github.com/team/internal-tools/pull/2","state":"OPEN",
-      "repository":{"nameWithOwner":"team/internal-tools"},"createdAt":"2026-11-30T08:00:00Z","updatedAt":"2026-12-02T11:00:00Z",
+      "headRefOid":"fixture-head","repository":{"viewerDefaultMergeMethod":"SQUASH","nameWithOwner":"team/internal-tools"},
+      "createdAt":"2026-11-30T08:00:00Z","updatedAt":"2026-12-02T11:00:00Z",
       "viewerDidAuthor":true,"isDraft":false,"reviewDecision":null,"latestOpinionatedReviews":{
         "nodes":[{"state":"APPROVED"},{"state":"DISMISSED"}],"pageInfo":{"endCursor":"more-reviews","hasNextPage":true}
       },
@@ -166,7 +183,8 @@ final class GitHubServiceTests: XCTestCase {
     private static let thirdPullRequest = #"""
     {
       "id":"third","number":3,"title":"Work in progress","url":"https://github.com/owner/app/pull/3","state":"OPEN",
-      "repository":{"nameWithOwner":"owner/app"},"createdAt":"2026-11-30T08:00:00Z","updatedAt":"2026-12-03T10:00:00Z",
+      "headRefOid":"fixture-head","repository":{"viewerDefaultMergeMethod":"SQUASH","nameWithOwner":"owner/app"},
+      "createdAt":"2026-11-30T08:00:00Z","updatedAt":"2026-12-03T10:00:00Z",
       "viewerDidAuthor":true,"isDraft":true,"reviewDecision":"REVIEW_REQUIRED","latestOpinionatedReviews":null,
       "openStatusEvents":{"nodes":[{"createdAt":"2026-12-03T08:00:00Z"}]}
     }
@@ -175,7 +193,8 @@ final class GitHubServiceTests: XCTestCase {
     private static let newPullRequest = #"""
     {
       "id":"new","number":6,"title":"New PR","url":"https://github.com/owner/app/pull/6","state":"OPEN",
-      "repository":{"nameWithOwner":"owner/app"},"createdAt":"2026-12-04T08:00:00Z","updatedAt":"2026-12-04T09:00:00Z",
+      "headRefOid":"fixture-head","repository":{"viewerDefaultMergeMethod":"SQUASH","nameWithOwner":"owner/app"},
+      "createdAt":"2026-12-04T08:00:00Z","updatedAt":"2026-12-04T09:00:00Z",
       "viewerDidAuthor":true,"isDraft":false,"reviewDecision":"REVIEW_REQUIRED","openStatusEvents":{"nodes":[]}
     }
     """#
@@ -183,7 +202,8 @@ final class GitHubServiceTests: XCTestCase {
     private static let closedPullRequest = #"""
     {
       "id":"closed","number":4,"title":"Already merged","url":"https://github.com/team/internal-tools/pull/4","state":"MERGED",
-      "repository":{"nameWithOwner":"team/internal-tools"},"createdAt":"2026-11-30T08:00:00Z","updatedAt":"2026-12-02T11:00:00Z",
+      "headRefOid":"fixture-head","repository":{"viewerDefaultMergeMethod":"SQUASH","nameWithOwner":"team/internal-tools"},
+      "createdAt":"2026-11-30T08:00:00Z","updatedAt":"2026-12-02T11:00:00Z",
       "viewerDidAuthor":true,"isDraft":false,"reviewDecision":"APPROVED","latestOpinionatedReviews":null
     }
     """#
@@ -191,7 +211,8 @@ final class GitHubServiceTests: XCTestCase {
     private static let otherAuthorsPullRequest = #"""
     {
       "id":"other","number":5,"title":"Opened by another user","url":"https://github.com/team/internal-tools/pull/5","state":"OPEN",
-      "repository":{"nameWithOwner":"team/internal-tools"},"createdAt":"2026-11-30T08:00:00Z","updatedAt":"2026-12-02T11:00:00Z",
+      "headRefOid":"fixture-head","repository":{"viewerDefaultMergeMethod":"SQUASH","nameWithOwner":"team/internal-tools"},
+      "createdAt":"2026-11-30T08:00:00Z","updatedAt":"2026-12-02T11:00:00Z",
       "viewerDidAuthor":false,"isDraft":false,"reviewDecision":null,"latestOpinionatedReviews":null
     }
     """#

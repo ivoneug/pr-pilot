@@ -11,9 +11,13 @@ struct PullRequest: Identifiable, Equatable {
     let repository: String
     let updatedAt: Date
     let isDraft: Bool
+    let headRefOid: String
+    let mergeMethod: String
     let status: PullRequestStatus
     var statusSince: Date?
     let changeRequests: [PullRequestChangeRequest]
+
+    var canMerge: Bool { status == .approved && !isDraft }
 
 }
 

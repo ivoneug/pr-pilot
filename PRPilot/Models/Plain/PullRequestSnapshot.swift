@@ -44,6 +44,14 @@ struct PullRequestSnapshot: Equatable {
         self.refreshStartedAt = refreshStartedAt ?? updatedAt
     }
 
+    func removing(_ id: PullRequest.ID) -> Self {
+        Self(
+            pullRequests: groups.flatMap(\.pullRequests).filter { $0.id != id },
+            updatedAt: updatedAt,
+            refreshStartedAt: refreshStartedAt
+        )
+    }
+
     func reviewUpdates(
         since previous: Self?,
         previousSource: Self?,

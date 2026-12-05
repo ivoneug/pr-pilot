@@ -11,6 +11,8 @@ protocol PullRequestsProviderProtocol: AnyObject {
 
     func start()
     func stop()
+    func canMerge(_ request: PullRequest) -> Bool
+    func merge(_ request: PullRequest) async throws
     func refresh()
     func refreshAutomatically()
     func connect(token: String, name: String, replacing id: UUID?)

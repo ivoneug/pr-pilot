@@ -3,6 +3,8 @@
 "action.cancel" = "Отмена";
 "action.connect" = "Подключить GitHub";
 "action.detach" = "Открыть в отдельном окне";
+"action.merge" = "Merge";
+"action.ok" = "OK";
 "action.refresh" = "Обновить";
 
 "error.accessDenied" = "GitHub отказал в доступе. Проверьте владельца ресурсов токена и право на чтение Pull requests.";
@@ -13,6 +15,11 @@
 "error.response" = "GitHub вернул неожиданный ответ. Попробуйте обновить список.";
 "error.unauthorized" = "GitHub отклонил токен. Подключитесь снова с действующим токеном.";
 "error.unavailable" = "GitHub временно недоступен.";
+
+"merge.changed" = "Статус PR изменился. Обновите список и проверьте PR.";
+"merge.confirm" = "Выполнить слияние %@ #%@?";
+"merge.failed" = "Не удалось выполнить слияние";
+"merge.progress" = "Слияние…";
 
 "menu.count" = "%@: %@";
 "menu.quit" = "Выйти из PR Pilot";
@@ -51,7 +58,7 @@
 "settings.numberedToken" = "Токен %d";
 "settings.replaceToken" = "Заменить токен";
 "settings.token" = "Персональный токен доступа";
-"settings.tokenDetails" = "Выберите владельца репозиториев и дайте токену право на чтение Pull requests. All repositories действует для выбранного владельца. Токен хранится в Связке ключей.";
+"settings.tokenDetails" = "Выберите владельца репозиториев и дайте токену право на чтение Pull requests. All repositories действует для выбранного владельца. Токен хранится в Связке ключей. Для кнопки Merge добавьте право Contents → Read and write.";
 "settings.tokenName" = "Название проекта (необязательно)";
 "settings.tokens" = "Токены GitHub";
 

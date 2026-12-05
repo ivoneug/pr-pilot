@@ -6,6 +6,7 @@ struct GitHubResponseDTO<Response: Decodable>: Decodable {
 
     struct APIError: Decodable {
         let type: String?
+        let message: String?
     }
 
     // MARK: - Properties
@@ -23,6 +24,21 @@ struct GitHubResponseDTO<Response: Decodable>: Decodable {
         case data
         case errors
     }
+
+}
+
+struct GitHubMergeResponseDTO: Decodable {
+
+    struct Payload: Decodable {
+        struct Request: Decodable {
+            let id: String
+            let merged: Bool
+        }
+
+        let pullRequest: Request
+    }
+
+    let mergePullRequest: Payload
 
 }
 

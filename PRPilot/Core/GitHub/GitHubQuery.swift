@@ -24,7 +24,8 @@ enum GitHubQuery {
             updatedAt
             isDraft
             reviewDecision
-            repository { nameWithOwner }
+            headRefOid
+            repository { nameWithOwner viewerDefaultMergeMethod }
             openStatusEvents: timelineItems(last: 1, itemTypes: [REOPENED_EVENT, REVIEW_DISMISSED_EVENT]) {
               nodes {
                 ... on ReopenedEvent { createdAt }
@@ -43,6 +44,14 @@ enum GitHubQuery {
       }
     }
     \(changeRequestPage)
+    """
+
+    static let mergePullRequest = """
+    mutation MergePullRequest($id: ID!, $head: GitObjectID!, $method: PullRequestMergeMethod!) {
+      mergePullRequest(input: {pullRequestId: $id, expectedHeadOid: $head, mergeMethod: $method}) {
+        pullRequest { id merged }
+      }
+    }
     """
 
     static let additionalReviews = """

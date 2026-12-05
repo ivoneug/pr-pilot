@@ -46,6 +46,7 @@ struct PullRequestSnapshot: Equatable {
 
     func reviewUpdates(
         since previous: Self?,
+        previousSource: Self?,
         observedChangeRequests: inout Set<PullRequestChangeRequest.ID>
     ) -> [PullRequestReviewUpdate] {
         let requests = groups.flatMap(\.pullRequests)
@@ -63,12 +64,15 @@ struct PullRequestSnapshot: Equatable {
         for request in requests {
             let previousStatus = previousStatuses[request.id]
             for review in request.changeRequests where observedChangeRequests.insert(review.id).inserted {
-                let submittedDuringMonitoring = review.submittedAt.map { $0 >= previous.refreshStartedAt } ?? false
-                if previousStatus != nil || submittedDuringMonitoring {
-                    updates.append(.changesRequested(request, reviewID: review.id))
+                if previousStatus == nil {
+                    guard let startedAt = previousSource?.refreshStartedAt,
+                          let submittedAt = review.submittedAt, submittedAt >= startedAt else {
+                        continue
+                    }
                 }
+                updates.append(.changesRequested(request, reviewID: review.id))
             }
-            if request.status == .approved && previousStatus != .approved {
+            if request.status == .approved, previousStatus != .approved, previousStatus != nil || previousSource != nil {
                 updates.append(.approved(request))
             }
         }

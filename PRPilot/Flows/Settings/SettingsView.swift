@@ -8,12 +8,8 @@ struct SettingsView: View {
     // MARK: - Properties
     @ObservedObject var viewModel: SettingsViewModel
     @State private var token = ""
-    @State private var isReplacingToken = false
-
-    // MARK: - Computed properties
-    private var wantsToken: Bool {
-        viewModel.state.account == nil || isReplacingToken || viewModel.state.refreshError == .github(.unauthorized)
-    }
+    @State private var name = ""
+    @State private var editor: TokenEditor?
 
     // MARK: - Layout
     var body: some View {
@@ -51,47 +47,50 @@ struct SettingsView: View {
         }
         .onChange(of: viewModel.state.isConnecting) { wasConnecting, isConnecting in
             if wasConnecting && !isConnecting && viewModel.state.connectionError == nil {
-                isReplacingToken = false
+                edit(nil)
             }
         }
     }
 
     private var accountSection: some View {
         VStack(alignment: .leading, spacing: Margin.x5) {
-            Label(Localizations.Settings.account, systemImage: "person.crop.circle")
+            Label(Localizations.Settings.tokens, systemImage: "key")
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
 
-            if let login = viewModel.state.account {
-                Text("@\(login)")
-                    .font(.subheadline.weight(.medium))
-            }
-
-            if wantsToken {
-                tokenForm
-            }
-
-            if viewModel.state.hasCredential {
-                HStack(spacing: Margin.x4) {
-                    if !wantsToken {
-                        Button(Localizations.Settings.replaceToken) {
-                            viewModel.clearConnectionError()
-                            isReplacingToken = true
+            ForEach(Array(viewModel.state.connections.enumerated()), id: \.element.id) { index, connection in
+                VStack(alignment: .leading, spacing: Margin.x3) {
+                    Text(connection.name.isEmpty ? Localizations.Settings.numberedToken(index + 1) : connection.name)
+                        .font(.subheadline.weight(.medium))
+                    if let login = connection.login {
+                        Text("@\(login)").foregroundStyle(.secondary)
+                    }
+                    if let error = connection.refreshError {
+                        errorLabel(error)
+                    }
+                    if editor == .replace(connection.id) {
+                        tokenForm
+                    } else {
+                        HStack(spacing: Margin.x4) {
+                            Button(Localizations.Settings.replaceToken) {
+                                edit(.replace(connection.id), name: connection.name)
+                            }
+                            Button(Localizations.Settings.disconnect, role: .destructive) {
+                                viewModel.disconnect(id: connection.id)
+                            }
                         }
+                        .disabled(viewModel.state.isConnecting)
                     }
-                    Button(Localizations.Settings.disconnect, role: .destructive) {
-                        viewModel.disconnect()
-                        token = ""
-                        isReplacingToken = false
-                    }
-                    .disabled(viewModel.state.isConnecting)
                 }
+                Divider()
             }
-
-            if let error = viewModel.state.connectionError ?? credentialError {
-                Label(error.message, systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-                    .foregroundStyle(Colors.warning.color)
+            if !viewModel.state.hasCredential || editor == .add {
+                tokenForm
+            } else if editor == nil {
+                Button(Localizations.Settings.addToken) { edit(.add) }
+            }
+            if let error = viewModel.state.connectionError {
+                errorLabel(error)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -99,11 +98,10 @@ struct SettingsView: View {
         .background(Colors.cardBackground.color, in: RoundedRectangle(cornerRadius: Margin.x5))
     }
 
-    private var credentialError: MonitoringError? {
-        if viewModel.state.refreshError == .github(.unauthorized) {
-            return viewModel.state.refreshError
-        }
-        return nil
+    private func errorLabel(_ error: MonitoringError) -> some View {
+        Label(error.message, systemImage: "exclamationmark.triangle")
+            .font(.caption)
+            .foregroundStyle(Colors.warning.color)
     }
 
     private var tokenForm: some View {
@@ -112,6 +110,10 @@ struct SettingsView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+
+            TextField(Localizations.Settings.tokenName, text: $name)
+                .textFieldStyle(.roundedBorder)
+                .disabled(viewModel.state.isConnecting)
 
             SecureField(Localizations.Settings.token, text: $token)
                 .textFieldStyle(.roundedBorder)
@@ -123,10 +125,15 @@ struct SettingsView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || viewModel.state.isConnecting)
 
-                if let url = URL(string: Constants.tokenURL) {
-                    Link(Localizations.Settings.createToken, destination: url)
-                        .font(.caption)
+                if viewModel.state.hasCredential {
+                    Button(Localizations.Action.cancel) { edit(nil) }
+                        .disabled(viewModel.state.isConnecting)
                 }
+            }
+
+            if let url = URL(string: Constants.tokenURL) {
+                Link(Localizations.Settings.createToken, destination: url)
+                    .font(.caption)
             }
         }
     }
@@ -192,11 +199,29 @@ struct SettingsView: View {
         .background(Colors.cardBackground.color, in: RoundedRectangle(cornerRadius: Margin.x5))
     }
 
-    private func connect() {
-        viewModel.connect(token: token)
+    private func edit(_ editor: TokenEditor?, name: String = "") {
+        viewModel.clearConnectionError()
+        self.editor = editor
+        self.name = name
         token = ""
     }
 
+    private func connect() {
+        let id: UUID?
+        if case .replace(let connectionID) = editor {
+            id = connectionID
+        } else {
+            id = nil
+        }
+        viewModel.connect(token: token, name: name, replacing: id)
+        token = ""
+    }
+
+}
+
+private enum TokenEditor: Equatable {
+    case add
+    case replace(UUID)
 }
 
 private enum Constants {

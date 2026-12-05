@@ -131,8 +131,8 @@ struct PanelView: View {
 
     private var footer: some View {
         HStack(spacing: Margin.x4) {
-            if let account = viewModel.state.account {
-                Text("@\(account)")
+            if !viewModel.state.accountNames.isEmpty {
+                Text(viewModel.state.accountNames)
                     .lineLimit(1)
             }
             Spacer(minLength: .zero)

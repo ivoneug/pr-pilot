@@ -1,10 +1,12 @@
 "action.attach" = "Вернуть в строку меню";
 "action.back" = "Назад";
+"action.cancel" = "Отмена";
 "action.connect" = "Подключить GitHub";
 "action.detach" = "Открыть в отдельном окне";
 "action.refresh" = "Обновить";
 
 "error.accessDenied" = "GitHub отказал в доступе. Проверьте владельца ресурсов токена и право на чтение Pull requests.";
+"error.duplicateToken" = "Этот токен уже подключён.";
 "error.keychain" = "PR Pilot не смог получить доступ к токену в Связке ключей.";
 "error.network" = "Не удалось связаться с GitHub. Проверьте подключение к интернету.";
 "error.rateLimited" = "GitHub ограничил запросы. Обновление можно продолжить в %@.";
@@ -34,10 +36,10 @@
 "panel.unavailable" = "Не удалось загрузить пул-реквесты";
 "panel.updated" = "Обновлено в %@";
 
-"settings.account" = "Аккаунт GitHub";
+"settings.addToken" = "Добавить токен";
 "settings.connecting" = "Подключаем…";
 "settings.createToken" = "Создать токен на GitHub ↗";
-"settings.disconnect" = "Отключить аккаунт";
+"settings.disconnect" = "Отключить токен";
 "settings.launchAtLogin" = "Запускать PR Pilot при входе";
 "settings.loginItemError" = "Не удалось изменить автозапуск. Проверьте объекты входа в системных настройках.";
 "settings.notifications.allow" = "Разрешить уведомления";
@@ -46,9 +48,12 @@
 "settings.notifications.details" = "Получайте уведомления, когда ваш пул-реквест одобрят или запросят изменения.";
 "settings.notifications.error" = "Не удалось запросить разрешение на уведомления.";
 "settings.notifications.title" = "Уведомления о ревью";
+"settings.numberedToken" = "Токен %d";
 "settings.replaceToken" = "Заменить токен";
 "settings.token" = "Персональный токен доступа";
 "settings.tokenDetails" = "Выберите владельца репозиториев и дайте токену право на чтение Pull requests. All repositories действует для выбранного владельца. Токен хранится в Связке ключей.";
+"settings.tokenName" = "Название проекта (необязательно)";
+"settings.tokens" = "Токены GitHub";
 
 "status.approved" = "Одобрено";
 "status.changesRequested" = "Запрошены изменения";

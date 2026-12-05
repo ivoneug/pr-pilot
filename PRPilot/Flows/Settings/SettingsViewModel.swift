@@ -44,12 +44,12 @@ final class SettingsViewModel: ObservableObject, Identifiable {
     }
 
     // MARK: - Internal methods
-    func connect(token: String) {
-        provider.connect(token: token)
+    func connect(token: String, name: String, replacing id: UUID?) {
+        provider.connect(token: token, name: name, replacing: id)
     }
 
-    func disconnect() {
-        provider.disconnect()
+    func disconnect(id: UUID) {
+        provider.disconnect(id: id)
     }
 
     func clearConnectionError() {

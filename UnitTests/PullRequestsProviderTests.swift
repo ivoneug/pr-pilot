@@ -90,6 +90,39 @@ final class PullRequestsProviderTests: XCTestCase {
     }
 
     @MainActor
+    func testMergeChecksCurrentSnapshotAndRemovesMergedRequestWhenRefreshFails() async throws {
+        let github = TestGitHubService()
+        let provider = PullRequestsProvider(
+            gitHubService: github,
+            keychainService: TestKeychain(token: "saved-token"),
+            timerScheduler: TestTimerScheduler(),
+            userNotificationsService: TestUserNotificationsService()
+        )
+        defer { provider.stop() }
+        let approved = try pullRequest(1, status: .approved, changeRequests: [])
+        let open = try pullRequest(2, status: .open, changeRequests: [])
+        let draft = try pullRequest(3, status: .approved, isDraft: true, changeRequests: [])
+        let red = try pullRequest(4, status: .changesRequested, changeRequests: [])
+        github.refreshResult = .success([approved, open, draft, red])
+        provider.start()
+        await wait(for: provider) { $0.snapshot != nil && !$0.isRefreshing }
+        for request in [open, draft, red, try pullRequest(5, status: .approved, changeRequests: [])] {
+            do {
+                try await provider.merge(request)
+                XCTFail("Expected ineligible request to be rejected")
+            } catch GitHubServiceError.mergeRejected {
+                XCTAssertTrue(github.mergedRequests.isEmpty)
+            }
+        }
+        github.refreshResult = .failure(.networkUnavailable)
+        try await provider.merge(approved)
+        await wait(for: provider) { !$0.isRefreshing }
+        XCTAssertEqual(github.mergedRequests, [approved])
+        XCTAssertEqual(provider.state.snapshot?.summary.total, 3)
+        XCTAssertEqual(provider.state.snapshot?.summary.count(for: .approved), 1)
+    }
+
+    @MainActor
     func testRateLimitPreventsManualAndAutomaticRetries() async {
         let github = TestGitHubService()
         let keychain = TestKeychain(token: "saved-token")
@@ -210,6 +243,7 @@ final class PullRequestsProviderTests: XCTestCase {
         _ number: Int,
         status: PullRequestStatus,
         statusSince: Date? = nil,
+        isDraft: Bool = false,
         changeRequests: [PullRequestChangeRequest]
     ) throws -> PullRequest {
         PullRequest(
@@ -219,7 +253,9 @@ final class PullRequestsProviderTests: XCTestCase {
             url: try XCTUnwrap(URL(string: "https://github.com/example/project/pull/\(number)")),
             repository: "example/project",
             updatedAt: Date(timeIntervalSince1970: 0),
-            isDraft: false,
+            isDraft: isDraft,
+            headRefOid: "fixture-head",
+            mergeMethod: "SQUASH",
             status: status,
             statusSince: statusSince,
             changeRequests: changeRequests

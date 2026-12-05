@@ -40,6 +40,8 @@ extension GitHubPullRequestDTO {
             repository: repository.nameWithOwner,
             updatedAt: updatedAt,
             isDraft: isDraft,
+            headRefOid: headRefOid,
+            mergeMethod: repository.viewerDefaultMergeMethod,
             status: status,
             statusSince: statusSince,
             changeRequests: changeRequests

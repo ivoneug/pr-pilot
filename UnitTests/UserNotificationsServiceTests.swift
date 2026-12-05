@@ -45,6 +45,8 @@ final class UserNotificationsServiceTests: XCTestCase {
             repository: "example/project",
             updatedAt: Date(timeIntervalSince1970: 0),
             isDraft: false,
+            headRefOid: "fixture-head",
+            mergeMethod: "SQUASH",
             status: status,
             statusSince: nil,
             changeRequests: []

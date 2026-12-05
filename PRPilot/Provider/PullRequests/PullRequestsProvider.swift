@@ -20,6 +20,7 @@ final class PullRequestsProvider {
     private let timerScheduler: TimerSchedulerProtocol
     private let userNotificationsService: UserNotificationsServiceProtocol
     private var sources: [Source] = []
+    private var requestOwners: [PullRequest.ID: Source] = [:]
     private var credentialsLoaded = false
     private var timer: Timer?
     private var connectionTask: Task<Void, Never>?
@@ -139,6 +140,7 @@ final class PullRequestsProvider {
                 owners[request.id] = source
             }
         }
+        requestOwners = owners
         var updated = state
         updated.connections = sources.map(\.connection)
         updated.isRefreshing = sources.contains { $0.task != nil }
@@ -203,11 +205,37 @@ extension PullRequestsProvider: PullRequestsProviderProtocol {
         timer = nil
         sources.forEach { $0.task?.cancel() }
         sources.removeAll()
+        requestOwners.removeAll()
         credentialsLoaded = false
         connectionTask?.cancel()
         connectionTask = nil
         observedChangeRequests.removeAll()
         state = PullRequestMonitoringState()
+    }
+
+    func canMerge(_ request: PullRequest) -> Bool {
+        guard request.canMerge, let source = requestOwners[request.id] else {
+            return false
+        }
+        return source.connection.refreshError == nil
+    }
+
+    func merge(_ request: PullRequest) async throws {
+        guard canMerge(request), let source = requestOwners[request.id],
+              state.snapshot?.groups.flatMap(\.pullRequests).contains(request) == true else {
+            throw GitHubServiceError.mergeRejected(Localizations.Merge.changed)
+        }
+        try await gitHubService.merge(request, token: source.credential.token)
+        guard !sources.isEmpty else {
+            return
+        }
+        for source in sources {
+            source.task?.cancel()
+            source.task = nil
+            source.snapshot = source.snapshot?.removing(request.id)
+        }
+        publishSnapshot()
+        refresh()
     }
 
     func refresh() {

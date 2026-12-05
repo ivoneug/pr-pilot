@@ -150,6 +150,9 @@ final class GitHubService {
             if errors.contains(where: { $0.type == "RATE_LIMITED" }) || isRateLimited(response, data: data) {
                 throw rateLimitError(response)
             }
+            if query == GitHubQuery.mergePullRequest, let message = errors.first?.message {
+                throw GitHubServiceError.mergeRejected(message)
+            }
             if errors.contains(where: { $0.type == "FORBIDDEN" }) {
                 throw GitHubServiceError.accessDenied
             }
@@ -192,6 +195,19 @@ extension GitHubService: GitHubServiceProtocol {
     func authenticatedLogin(token: String) async throws -> String {
         let response = try await execute(GitHubQuery.viewer, token: token, as: GitHubViewerResponseDTO.self)
         return response.viewer.login
+    }
+
+    func merge(_ request: PullRequest, token: String) async throws {
+        let response = try await execute(
+            GitHubQuery.mergePullRequest,
+            variables: ["id": request.id, "head": request.headRefOid, "method": request.mergeMethod],
+            token: token,
+            as: GitHubMergeResponseDTO.self
+        )
+        let merged = response.mergePullRequest.pullRequest
+        guard merged.id == request.id, merged.merged else {
+            throw GitHubServiceError.invalidResponse
+        }
     }
 
     func openPullRequests(token: String) async throws -> [PullRequest] {

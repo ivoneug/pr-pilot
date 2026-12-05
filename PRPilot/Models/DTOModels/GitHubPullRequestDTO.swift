@@ -6,6 +6,7 @@ struct GitHubPullRequestDTO: Decodable {
 
     struct Repository: Decodable {
         let nameWithOwner: String
+        let viewerDefaultMergeMethod: String
     }
 
     let id: String
@@ -18,6 +19,7 @@ struct GitHubPullRequestDTO: Decodable {
     let createdAt: Date
     let updatedAt: Date
     let isDraft: Bool
+    let headRefOid: String
     let reviewDecision: String?
     let changeRequests: GitHubChangeRequestsConnectionDTO?
     let latestOpinionatedReviews: GitHubReviewConnectionDTO?

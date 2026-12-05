@@ -40,7 +40,8 @@ xcodebuild -project PRPilot.xcodeproj -scheme PRPilot -configuration Debug \
 
 1. Создайте на GitHub персональный токен доступа. Для fine-grained токена выберите в **Resource owner**
    пользователя или организацию, которым принадлежат репозитории. Укажите нужные репозитории и право
-   **Pull requests → Read-only**. **All repositories** включает репозитории выбранного владельца.
+   **Pull requests → Read-only**. Для кнопки Merge добавьте право **Contents → Read and write**.
+   **All repositories** включает репозитории выбранного владельца.
    Если организация требует одобрения, токен получит доступ к её приватным репозиториям после одобрения.
 2. Откройте PR Pilot в строке меню, выберите **Подключить GitHub** и вставьте токен. PR Pilot
    хранит его в Связке ключей macOS.

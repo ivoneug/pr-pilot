@@ -46,14 +46,6 @@ enum GitHubQuery {
     \(changeRequestPage)
     """
 
-    static let mergePullRequest = """
-    mutation MergePullRequest($id: ID!, $head: GitObjectID!, $method: PullRequestMergeMethod!) {
-      mergePullRequest(input: {pullRequestId: $id, expectedHeadOid: $head, mergeMethod: $method}) {
-        pullRequest { id merged }
-      }
-    }
-    """
-
     static let additionalReviews = """
     query AdditionalReviews($id: ID!, $cursor: String!) {
       node(id: $id) {

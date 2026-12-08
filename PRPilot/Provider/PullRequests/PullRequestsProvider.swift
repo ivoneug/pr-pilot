@@ -183,6 +183,31 @@ final class PullRequestsProvider {
         }
     }
 
+    private func merge(_ request: PullRequest, using owner: Source) async throws {
+        let alternatives = sources.filter { source in
+            source !== owner &&
+                owner.connection.login != nil &&
+                source.connection.login == owner.connection.login &&
+                source.snapshot?.groups.lazy.flatMap(\.pullRequests).contains { $0.id == request.id } == true
+        }
+        for source in [owner] + alternatives {
+            try Task.checkCancellation()
+            guard sources.contains(where: { $0 === source }), source.connection.refreshError == nil else {
+                continue
+            }
+            guard state.snapshot?.groups.lazy.flatMap(\.pullRequests).contains(request) == true else {
+                throw GitHubServiceError.mergeRejected(Localizations.Merge.changed)
+            }
+            do {
+                try await gitHubService.merge(request, token: source.credential.token)
+                return
+            } catch GitHubServiceError.mergeAccessDenied {
+                continue
+            }
+        }
+        throw GitHubServiceError.mergeAccessDenied(repository: request.repository)
+    }
+
 }
 
 // MARK: - PullRequestsProviderProtocol
@@ -221,11 +246,10 @@ extension PullRequestsProvider: PullRequestsProviderProtocol {
     }
 
     func merge(_ request: PullRequest) async throws {
-        guard canMerge(request), let source = requestOwners[request.id],
-              state.snapshot?.groups.flatMap(\.pullRequests).contains(request) == true else {
+        guard canMerge(request), let source = requestOwners[request.id] else {
             throw GitHubServiceError.mergeRejected(Localizations.Merge.changed)
         }
-        try await gitHubService.merge(request, token: source.credential.token)
+        try await merge(request, using: source)
         guard !sources.isEmpty else {
             return
         }

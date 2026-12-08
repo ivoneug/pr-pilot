@@ -20,6 +20,12 @@ extension MonitoringError {
             return Localizations.Error.network
         case .github(.unavailable):
             return Localizations.Error.unavailable
+        case .github(.mergeAccessDenied(let repository)):
+            return Localizations.Merge.accessDenied(repository)
+        case .github(.mergeHeadChanged):
+            return Localizations.Merge.headChanged
+        case .github(.mergeUnavailable):
+            return Localizations.Merge.unavailable
         case .github(.mergeRejected(let message)):
             return message
         case .github(.invalidResponse):

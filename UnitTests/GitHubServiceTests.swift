@@ -72,17 +72,46 @@ final class GitHubServiceTests: XCTestCase {
 
     func testMergeUsesReviewedHeadAndRepositoryMethod() async throws {
         let service = makeService { request in
-            let body = try Self.body(of: request)
-            if body.query.contains("OpenPullRequests") {
+            if request.url?.path == "/graphql" {
                 return .success(Self.pullRequestsPage([Self.newPullRequest], cursor: nil))
             }
-            XCTAssertTrue(body.query.contains("expectedHeadOid: $head"))
-            XCTAssertTrue(body.query.contains("mergeMethod: $method"))
-            XCTAssertEqual(body.variables, ["id": "new", "head": "fixture-head", "method": "SQUASH"])
-            return .success(#"{"data":{"mergePullRequest":{"pullRequest":{"id":"new","merged":true}}}}"#)
+            XCTAssertEqual(request.url?.absoluteString, "https://api.github.com/repos/owner/app/pulls/6/merge")
+            XCTAssertEqual(request.httpMethod, "PUT")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer fixture-token")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "application/vnd.github+json")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-GitHub-Api-Version"), "2026-03-10")
+            let body = try JSONDecoder().decode([String: String].self, from: Self.bodyData(of: request))
+            XCTAssertEqual(body, ["sha": "fixture-head", "merge_method": "squash"])
+            return .success(#"{"sha":"merged-commit","merged":true,"message":"Pull Request successfully merged"}"#)
         }
         let requests = try await service.openPullRequests(token: "fixture-token")
         try await service.merge(XCTUnwrap(requests.first), token: "fixture-token")
+    }
+
+    func testMergeReportsTokenAccessDenied() async throws {
+        try await assertMergeFailure(
+            FixtureResponse(
+                code: 403,
+                headers: ["X-Accepted-GitHub-Permissions": "contents=write"],
+                body: #"{"message":"Resource not accessible by personal access token"}"#
+            ),
+            expected: .mergeAccessDenied(repository: "owner/app")
+        )
+    }
+
+    func testMergeReportsChangedHeadAndPreservesGitHubRejection() async throws {
+        try await assertMergeFailure(
+            FixtureResponse(code: 409, headers: [:], body: #"{"message":"Head branch was modified"}"#),
+            expected: .mergeHeadChanged
+        )
+        try await assertMergeFailure(
+            FixtureResponse(code: 405, headers: [:], body: #"{"message":"Required status check is pending"}"#),
+            expected: .mergeRejected("Required status check is pending")
+        )
+        try await assertMergeFailure(
+            .success(#"{"merged":false,"message":"Pull request is not mergeable"}"#),
+            expected: .mergeRejected("Pull request is not mergeable")
+        )
     }
 
     func testNewPullRequestUsesCreationDateForOpenStatus() async throws {
@@ -116,6 +145,23 @@ final class GitHubServiceTests: XCTestCase {
     }
 
     // MARK: - Private methods
+    private func assertMergeFailure(_ fixture: FixtureResponse, expected: GitHubServiceError) async throws {
+        let service = makeService { request in
+            if request.url?.path == "/graphql" {
+                return .success(Self.pullRequestsPage([Self.newPullRequest], cursor: nil))
+            }
+            return fixture
+        }
+        let requests = try await service.openPullRequests(token: "fixture-token")
+        let request = try XCTUnwrap(requests.first)
+        do {
+            try await service.merge(request, token: "fixture-token")
+            XCTFail("Expected a merge error")
+        } catch let error as GitHubServiceError {
+            XCTAssertEqual(error, expected)
+        }
+    }
+
     private func makeService(handler: @escaping (URLRequest) throws -> FixtureResponse) -> GitHubService {
         GitHubURLProtocol.handler = handler
         let config = URLSessionConfiguration.ephemeral
@@ -124,8 +170,12 @@ final class GitHubServiceTests: XCTestCase {
     }
 
     private static func body(of request: URLRequest) throws -> GraphQLBody {
+        try JSONDecoder().decode(GraphQLBody.self, from: bodyData(of: request))
+    }
+
+    private static func bodyData(of request: URLRequest) throws -> Data {
         if let data = request.httpBody {
-            return try JSONDecoder().decode(GraphQLBody.self, from: data)
+            return data
         }
         let stream = try XCTUnwrap(request.httpBodyStream)
         stream.open()
@@ -140,7 +190,7 @@ final class GitHubServiceTests: XCTestCase {
             }
             data.append(contentsOf: buffer.prefix(count))
         }
-        return try JSONDecoder().decode(GraphQLBody.self, from: data)
+        return data
     }
 
     private static func pullRequestsPage(_ nodes: [String], cursor: String?) -> String {

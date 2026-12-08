@@ -5,9 +5,14 @@ import Foundation
 final class GitHubService {
 
     // MARK: - Nested types
-    private struct RequestBody: Encodable {
+    private struct GraphQLBody: Encodable {
         let query: String
         let variables: [String: String]
+    }
+
+    private struct MergeBody: Encodable {
+        let sha: String
+        let mergeMethod: String
     }
 
     // MARK: - Properties
@@ -99,40 +104,17 @@ final class GitHubService {
         token: String,
         as type: Response.Type
     ) async throws -> Response {
-        guard let endpoint = URL(string: Constants.endpoint) else {
+        guard let endpoint = URL(string: Constants.apiURL)?.appending(path: "graphql") else {
             throw GitHubServiceError.invalidResponse
         }
-        var request = URLRequest(url: endpoint, timeoutInterval: Constants.requestTimeout)
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(CommonConstants.appName, forHTTPHeaderField: "User-Agent")
-        request.httpBody = try JSONEncoder().encode(RequestBody(query: query, variables: variables))
-
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await session.data(for: request)
-        } catch {
-            try Task.checkCancellation()
-            throw GitHubServiceError.networkUnavailable
-        }
-        guard let response = response as? HTTPURLResponse else {
-            throw GitHubServiceError.invalidResponse
-        }
-
+        var request = makeRequest(url: endpoint, method: "POST", token: token)
+        request.httpBody = try JSONEncoder().encode(GraphQLBody(query: query, variables: variables))
+        let (data, response) = try await send(request)
         switch response.statusCode {
         case 200:
             break
-        case 401:
-            throw GitHubServiceError.unauthorized
-        case 403, 429:
-            if response.statusCode == 429 || isRateLimited(response, data: data) {
-                throw rateLimitError(response)
-            }
+        case 403:
             throw GitHubServiceError.accessDenied
-        case 500...599:
-            throw GitHubServiceError.unavailable
         default:
             throw GitHubServiceError.invalidResponse
         }
@@ -150,9 +132,6 @@ final class GitHubService {
             if errors.contains(where: { $0.type == "RATE_LIMITED" }) || isRateLimited(response, data: data) {
                 throw rateLimitError(response)
             }
-            if query == GitHubQuery.mergePullRequest, let message = errors.first?.message {
-                throw GitHubServiceError.mergeRejected(message)
-            }
             if errors.contains(where: { $0.type == "FORBIDDEN" }) {
                 throw GitHubServiceError.accessDenied
             }
@@ -162,6 +141,45 @@ final class GitHubService {
             throw GitHubServiceError.invalidResponse
         }
         return result
+    }
+
+    private func makeRequest(url: URL, method: String, token: String) -> URLRequest {
+        var request = URLRequest(url: url, timeoutInterval: Constants.requestTimeout)
+        request.httpMethod = method
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(CommonConstants.appName, forHTTPHeaderField: "User-Agent")
+        return request
+    }
+
+    private func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        try Task.checkCancellation()
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            try Task.checkCancellation()
+            throw GitHubServiceError.networkUnavailable
+        }
+        guard let response = response as? HTTPURLResponse else {
+            throw GitHubServiceError.invalidResponse
+        }
+        switch response.statusCode {
+        case 401:
+            throw GitHubServiceError.unauthorized
+        case 403, 422:
+            if isRateLimited(response, data: data) {
+                throw rateLimitError(response)
+            }
+        case 429:
+            throw rateLimitError(response)
+        case 500...599:
+            throw GitHubServiceError.unavailable
+        default:
+            break
+        }
+        return (data, response)
     }
 
     private func isRateLimited(_ response: HTTPURLResponse, data: Data) -> Bool {
@@ -198,14 +216,37 @@ extension GitHubService: GitHubServiceProtocol {
     }
 
     func merge(_ request: PullRequest, token: String) async throws {
-        let response = try await execute(
-            GitHubQuery.mergePullRequest,
-            variables: ["id": request.id, "head": request.headRefOid, "method": request.mergeMethod],
-            token: token,
-            as: GitHubMergeResponseDTO.self
-        )
-        let merged = response.mergePullRequest.pullRequest
-        guard merged.id == request.id, merged.merged else {
+        let path = "repos/\(request.repository)/pulls/\(request.number)/merge"
+        guard !request.headRefOid.isEmpty,
+              let endpoint = URL(string: Constants.apiURL)?.appending(path: path) else {
+            throw GitHubServiceError.invalidResponse
+        }
+        var urlRequest = makeRequest(url: endpoint, method: "PUT", token: token)
+        urlRequest.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        urlRequest.setValue(Constants.restAPIVersion, forHTTPHeaderField: "X-GitHub-Api-Version")
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        urlRequest.httpBody = try encoder.encode(MergeBody(sha: request.headRefOid, mergeMethod: request.mergeMethod.lowercased()))
+
+        let (data, response) = try await send(urlRequest)
+        let result = try? JSONDecoder().decode(GitHubMergeResponseDTO.self, from: data)
+        let message = result?.message
+        switch response.statusCode {
+        case 200 where result?.merged == true:
+            return
+        case 409:
+            throw GitHubServiceError.mergeHeadChanged
+        case 404:
+            throw GitHubServiceError.mergeAccessDenied(repository: request.repository)
+        case 403 where message == nil || message == "Forbidden" || message?.hasPrefix("Resource not accessible by ") == true:
+            throw GitHubServiceError.mergeAccessDenied(repository: request.repository)
+        case 200 where result?.merged == false,
+             403, 405, 422:
+            if let message, !message.isEmpty {
+                throw GitHubServiceError.mergeRejected(message)
+            }
+            throw GitHubServiceError.mergeUnavailable
+        default:
             throw GitHubServiceError.invalidResponse
         }
     }
@@ -256,7 +297,8 @@ extension GitHubService: GitHubServiceProtocol {
 }
 
 private enum Constants {
-    static let endpoint = "https://api.github.com/graphql"
+    static let apiURL = "https://api.github.com"
+    static let restAPIVersion = "2026-03-10"
     static let requestTimeout: TimeInterval = 30
     static let defaultRateLimitDelay: TimeInterval = 60
 }

@@ -91,6 +91,65 @@ extension PullRequestsProviderTests {
     }
 
     @MainActor
+    func testMergeRetriesPermissionDenialWithAnotherTokenForTheSameAccount() async throws {
+        let github = TestGitHubService()
+        let provider = PullRequestsProvider(
+            gitHubService: github,
+            keychainService: TestKeychain(token: "saved-token"),
+            timerScheduler: TestTimerScheduler(),
+            userNotificationsService: TestUserNotificationsService()
+        )
+        defer { provider.stop() }
+        let request = try pullRequest(1, status: .approved, changeRequests: [])
+        github.refreshResult = .success([request])
+        github.mergeErrorsByToken["second-token"] = .mergeAccessDenied(repository: request.repository)
+
+        provider.start()
+        await wait(for: provider) { !$0.isRefreshing && $0.snapshot != nil }
+        provider.connect(token: "second-token", name: "Read only", replacing: nil)
+        await wait(for: provider) { !$0.isConnecting && !$0.isRefreshing }
+        github.refreshResult = .success([])
+
+        try await provider.merge(request)
+        await wait(for: provider) { !$0.isRefreshing }
+
+        XCTAssertEqual(github.mergeTokens, ["second-token", "saved-token"])
+        XCTAssertEqual(github.mergedRequests, [request])
+        XCTAssertEqual(provider.state.snapshot?.summary.total, 0)
+    }
+
+    @MainActor
+    func testMergeDoesNotRetryPermissionDenialWithADifferentAccount() async throws {
+        let github = TestGitHubService()
+        let provider = PullRequestsProvider(
+            gitHubService: github,
+            keychainService: TestKeychain(token: "saved-token"),
+            timerScheduler: TestTimerScheduler(),
+            userNotificationsService: TestUserNotificationsService()
+        )
+        defer { provider.stop() }
+        let request = try pullRequest(1, status: .approved, changeRequests: [])
+        github.refreshResult = .success([request])
+        github.loginsByToken["second-token"] = "other-account"
+        github.mergeErrorsByToken["second-token"] = .mergeAccessDenied(repository: request.repository)
+
+        provider.start()
+        await wait(for: provider) { !$0.isRefreshing && $0.snapshot != nil }
+        provider.connect(token: "second-token", name: "Other account", replacing: nil)
+        await wait(for: provider) { !$0.isConnecting && !$0.isRefreshing }
+
+        do {
+            try await provider.merge(request)
+            XCTFail("Expected a permissions error")
+        } catch let error as GitHubServiceError {
+            XCTAssertEqual(error, .mergeAccessDenied(repository: request.repository))
+        }
+        XCTAssertEqual(github.mergeTokens, ["second-token"])
+        XCTAssertTrue(github.mergedRequests.isEmpty)
+        XCTAssertEqual(provider.state.snapshot?.summary.total, 1)
+    }
+
+    @MainActor
     func testDuplicatesAndFailedWritesPreserveConnectionsAndReplacementTargetsOneToken() async throws {
         let github = TestGitHubService()
         let keychain = TestKeychain(token: "saved-token")

@@ -17,6 +17,9 @@ enum GitHubServiceError: Error, Equatable {
     case rateLimited(until: Date)
     case networkUnavailable
     case unavailable
+    case mergeAccessDenied(repository: String)
+    case mergeHeadChanged
+    case mergeUnavailable
     case mergeRejected(String)
     case invalidResponse
 

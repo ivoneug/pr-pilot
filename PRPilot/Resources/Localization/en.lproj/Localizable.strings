@@ -16,10 +16,13 @@
 "error.unauthorized" = "GitHub rejected the token. Connect again with a valid token.";
 "error.unavailable" = "GitHub is temporarily unavailable.";
 
+"merge.accessDenied" = "GitHub denied the merge in %@. Check that your account can merge and that the token has access to the repository. For a fine-grained token, enable Contents → Read and write.";
 "merge.changed" = "The pull request changed. Refresh and check it again.";
 "merge.confirm" = "Merge %@ #%@?";
 "merge.failed" = "Couldn’t merge pull request";
+"merge.headChanged" = "New commits were pushed to the pull request. Refresh the list and check the changes before merging.";
 "merge.progress" = "Merging…";
+"merge.unavailable" = "GitHub couldn’t merge this pull request. Open it on GitHub for details.";
 
 "menu.count" = "%@: %@";
 "menu.quit" = "Quit PR Pilot";

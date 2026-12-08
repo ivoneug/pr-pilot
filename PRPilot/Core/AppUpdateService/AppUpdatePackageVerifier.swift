@@ -63,7 +63,9 @@ enum AppUpdatePackageVerifier {
             return false
         }
         let lines = output.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-        guard lines.contains(Constants.notarizedStatus),
+        // pkgutil omits the notarization line inside the App Sandbox, so require the distribution
+        // status here and leave the notarization check to Gatekeeper when Installer opens the package.
+        guard lines.contains(Constants.distributionStatus),
               let leaf = lines.first(where: { $0.hasPrefix("1. ") }) else {
             return false
         }
@@ -93,5 +95,5 @@ enum AppUpdatePackageVerifier {
 private enum Constants {
     static let packageUtility = "/usr/sbin/pkgutil"
     static let chunkSize = 64 * 1024
-    static let notarizedStatus = "Notarization: trusted by the Apple notary service"
+    static let distributionStatus = "Status: signed by a developer certificate issued by Apple for distribution"
 }

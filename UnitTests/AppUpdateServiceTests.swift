@@ -52,7 +52,7 @@ final class AppUpdateServiceTests: XCTestCase {
         }
     }
 
-    func testOnlyTrustsNotarizedInstallerFromTheExpectedTeam() {
+    func testOnlyTrustsDeveloperIDInstallerFromTheExpectedTeam() {
         let signature = """
         Status: signed by a developer certificate issued by Apple for distribution
         Notarization: trusted by the Apple notary service
@@ -62,8 +62,24 @@ final class AppUpdateServiceTests: XCTestCase {
         """
         XCTAssertTrue(AppUpdatePackageVerifier.isTrustedSignature(signature, teamID: "TESTTEAM01"))
         XCTAssertFalse(AppUpdatePackageVerifier.isTrustedSignature(signature, teamID: "TESTTEAM02"))
-        let unnotarized = signature.replacingOccurrences(of: "Notarization: ", with: "")
-        XCTAssertFalse(AppUpdatePackageVerifier.isTrustedSignature(unnotarized, teamID: "TESTTEAM01"))
+        XCTAssertFalse(AppUpdatePackageVerifier.isTrustedSignature(signature, teamID: ""))
+        let development = signature.replacingOccurrences(of: "for distribution", with: "for development")
+        XCTAssertFalse(AppUpdatePackageVerifier.isTrustedSignature(development, teamID: "TESTTEAM01"))
+        let application = signature.replacingOccurrences(of: "Developer ID Installer", with: "Developer ID Application")
+        XCTAssertFalse(AppUpdatePackageVerifier.isTrustedSignature(application, teamID: "TESTTEAM01"))
+    }
+
+    func testTrustsSandboxedSignatureOutputWithoutNotarizationLine() {
+        // pkgutil prints no notarization line when it runs inside the App Sandbox.
+        let signature = """
+        Status: signed by a developer certificate issued by Apple for distribution
+        Signed with a trusted timestamp on: 2026-12-08 09:43:51 +0000
+        Certificate Chain:
+         1. Developer ID Installer: PR Pilot (TESTTEAM01)
+            Expires: 2028-01-03 16:02:09 +0000
+         2. Developer ID Certification Authority
+        """
+        XCTAssertTrue(AppUpdatePackageVerifier.isTrustedSignature(signature, teamID: "TESTTEAM01"))
     }
 
     func testRejectsWrongSignedPackageProductVersion() throws {
